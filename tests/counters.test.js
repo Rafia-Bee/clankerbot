@@ -177,15 +177,17 @@ test("the counter option suggests names that contain what was typed", () => {
   assert.deepEqual(choicesFor(counters, "zzz"), []);
 });
 
-test("a message hits every counter whose words it has", () => {
+test("a message hits every counter whose words it has, with how many times", () => {
   const counters = [
     { id: 1, words: ["darn"] },
     { id: 2, words: ["skill issue", "darn"] },
     { id: 3, words: [] },
   ];
-  assert.deepEqual(countersHit("darn, skill issue", counters).map((c) => c.id), [1, 2]);
-  assert.deepEqual(countersHit("total skill issue", counters).map((c) => c.id), [2]);
-  assert.deepEqual(countersHit("hello", counters), []);
+  const hits = (content) => countersHit(content, counters).map(({ counter, times }) => [counter.id, times]);
+  assert.deepEqual(hits("darn, skill issue"), [[1, 1], [2, 2]]);
+  assert.deepEqual(hits("total skill issue"), [[2, 1]]);
+  assert.deepEqual(hits("darn darn DARN"), [[1, 3], [2, 3]]);
+  assert.deepEqual(hits("hello"), []);
 });
 
 test("the bot reacts once per emoji, using the check mark for counters without one", () => {
@@ -258,7 +260,7 @@ test("a typed leaderboard name is trimmed, empty means the default, and long nam
   assert.throws(() => parseLeaderboardTitle("x".repeat(101)), /100/);
 });
 
-const { addWord, addWords, removeWord, hasTriggerWord, MAX_WORDS } = require("../src/counters/words");
+const { addWord, addWords, removeWord, hasTriggerWord, countTriggerWords, MAX_WORDS } = require("../src/counters/words");
 
 test("trigger words: adding trims, skips repeats and checks the length", () => {
   let list = addWord([], "  Hello ");
@@ -326,6 +328,18 @@ test("accents, fancy fonts and hidden characters still count", () => {
 test("lookalike letters don't make longer words count", () => {
   assert.equal(hasTriggerWord("cаts", ["cat"]), false);
   assert.equal(hasTriggerWord("category", ["cаt"]), false);
+});
+
+test("every time a trigger word is said counts, across all the words", () => {
+  const words = ["cat", "good game"];
+  assert.equal(countTriggerWords("cat cat cat", words), 3);
+  assert.equal(countTriggerWords("CAT, cаt! (cat)", words), 3);
+  assert.equal(countTriggerWords("cat, good game, cat", words), 3);
+  assert.equal(countTriggerWords("good game good   game", words), 2);
+  assert.equal(countTriggerWords("cats category bobcat cat", words), 1);
+  assert.equal(countTriggerWords("nothing here", words), 0);
+  assert.equal(countTriggerWords("", words), 0);
+  assert.equal(countTriggerWords("cat", []), 0);
 });
 
 const { parseReactionEmoji, reactionFor, canUseEmoji, DEFAULT_REACTION } = require("../src/counters/reaction");

@@ -405,7 +405,7 @@ A counter keeps a count for every member, starting at 0. You can have up to 10, 
 Each counter has:
 
 - **A name**, like "Raid deaths". You pick the counter by this name in every `/count` command. Start typing and Discord suggests the names.
-- **Trigger words** (optional). When someone says one in chat, the bot adds 1 to their own count and reacts to the message. Leave them empty for things the bot can't see in chat, like raid deaths. Then counts only go up with `/count add`.
+- **Trigger words** (optional). When someone says one in chat, the bot adds 1 to their own count for each time they said it and reacts to the message. Leave them empty for things the bot can't see in chat, like raid deaths. Then counts only go up with `/count add`.
 - **A reaction emoji** (optional). The check mark is used if you don't pick one.
 - **A leaderboard name** (optional), like "Naughty List". If you don't pick one, it's the counter's name with "leaderboard" after it.
 
@@ -433,7 +433,7 @@ Each counter has:
 
 To put the emoji or leaderboard name back to the default, use the menu.
 
-A message adds 1 at most to each counter, however many of its trigger words it has. If a message has words from two counters, both go up.
+Every trigger word in a message counts. So "darn darn darn" adds 3, and if a counter has `lol` and `lmao`, "lol lmao" adds 2. If a message has words from two counters, both go up. The bot still reacts once per counter.
 
 **Coming from the old `/badword` commands:** the first time the bot runs with counters, your old counts, trigger words, emoji and leaderboard name move into a counter called "Bad words". Nothing is lost. `/badword`, `/badword-count` and `/badword-leaderboard` are gone; use `/count` with the "Bad words" counter instead.
 

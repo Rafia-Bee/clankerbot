@@ -4,7 +4,8 @@
 //   addWords        adds several words split by ; and checks the list stays within MAX_WORDS
 //   removeWord      removes a word from the list
 //   foldLookalikes  turns lookalike letters (other alphabets, accents, fancy fonts) into plain ones and drops hidden characters
-//   hasTriggerWord  whether a message has any of the words, as a whole word, ignoring capitals and lookalikes
+//   countTriggerWords  how many times a message says any of the words, as whole words, ignoring capitals and lookalikes
+//   hasTriggerWord  whether a message has any of the words at all
 
 const MAX_WORD_LENGTH = 50;
 const MAX_WORDS = 25;
@@ -62,12 +63,17 @@ function foldLookalikes(text) {
     .replace(LOOKALIKE_CHARS, (char) => LOOKALIKES[char]);
 }
 
-function hasTriggerWord(content, words) {
-  if (!content || words.length === 0) return false;
+function countTriggerWords(content, words) {
+  if (!content || words.length === 0) return 0;
   const text = foldLookalikes(content).replace(/\s+/g, " ");
-  return words.some((word) =>
-    new RegExp(`(?<!${WORD_CHAR})${escapeRegex(foldLookalikes(word))}(?!${WORD_CHAR})`, "u").test(text)
-  );
+  return words.reduce((total, word) => {
+    const pattern = new RegExp(`(?<!${WORD_CHAR})${escapeRegex(foldLookalikes(word))}(?!${WORD_CHAR})`, "gu");
+    return total + (text.match(pattern)?.length ?? 0);
+  }, 0);
 }
 
-module.exports = { MAX_WORDS, normalizeWord, addWord, addWords, removeWord, foldLookalikes, hasTriggerWord };
+function hasTriggerWord(content, words) {
+  return countTriggerWords(content, words) > 0;
+}
+
+module.exports = { MAX_WORDS, normalizeWord, addWord, addWords, removeWord, foldLookalikes, countTriggerWords, hasTriggerWord };

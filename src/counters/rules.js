@@ -2,11 +2,11 @@
 //   MAX_COUNTERS      how many counters a server can have
 //   parseCounterName  tidies a typed counter name and checks it; throws when it's empty or too long
 //   choicesFor        the counter names to suggest while someone types the counter option
-//   countersHit       the counters whose trigger words are in a message
+//   countersHit       the counters whose trigger words are in a message, each with how many times they were said
 //   reactionsFor      the emojis to react with for those counters, each one once
 //   counterChanges    turns the options typed in /counter into changes for a counter; empty ones are skipped, bad ones throw
 
-const { hasTriggerWord, addWords, removeWord } = require("./words");
+const { countTriggerWords, addWords, removeWord } = require("./words");
 const { reactionFor, parseReactionEmoji } = require("./reaction");
 const { parseLeaderboardTitle } = require("./messages");
 
@@ -30,7 +30,9 @@ function choicesFor(counters, typed) {
 }
 
 function countersHit(content, counters) {
-  return counters.filter((counter) => hasTriggerWord(content, counter.words));
+  return counters
+    .map((counter) => ({ counter, times: countTriggerWords(content, counter.words) }))
+    .filter(({ times }) => times > 0);
 }
 
 function reactionsFor(counters) {
