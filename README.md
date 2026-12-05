@@ -49,7 +49,7 @@ To copy an ID, turn on **Developer Mode** in Discord (**User Settings → Advanc
 | --- | --- |
 | `BOT_TOKEN` | Developer Portal → **Bot** → **Reset Token**. Keep it secret. |
 | `CLIENT_ID` | Developer Portal → **General Information** → **Application ID** |
-| `GUILD_ID` | Your server's ID |
+| `GUILD_ID` | Your main server's ID. Commands are added here, and settings and verifications saved before the bot kept each server apart belong to this server. |
 | `AION2INDEX_API_KEY` | The key for character lookups, from the [aion2index community panel](https://aion2index.com/communities/docs). You can use the same key as orcabot. See [Character lookups](#character-lookups). |
 | `VERIFY_LEGION` | Your legion's name as the game spells it. Starts as `Entropy`. |
 
@@ -70,7 +70,7 @@ The first line tells Discord which slash commands the bot has. Run it again when
 
 ### 6. Pick the verification roles
 
-Run `/settings` in Discord. Only server admins (people with **Manage Server**) can use it, and only you see the reply.
+Run `/settings` in Discord. Only server admins (people with **Manage Server**) can use it, and only you see the reply. Each server has its own settings and its own verified members.
 
 1. The overview shows each role, what's still **Missing**, and any **Problems**.
 2. Pick a setting from the **Change a setting** list, then pick the role from Discord's own list. It's saved straight away, no restart needed.
@@ -478,6 +478,7 @@ The official site needs no key. It's the same data NCSOFT's own character page s
 ## Something's not working?
 
 - **Commands don't show up:** run `node deploy-commands.js`, check `GUILD_ID` is your server, then press Ctrl+R in Discord.
+- **The bot stops at start with "GUILD_ID must be set":** add `GUILD_ID` (your main server's ID) to `.env`. The bot needs it once, to move the old settings and verified members to that server.
 - **"The application did not respond":** the bot isn't running. Start it with `npm start`, or check `fly logs` if it's on Fly.io.
 - **"I need View Channel, Read Message History and Manage Messages in this channel":** give the bot's role those permissions, in Server Settings or in that channel's settings.
 - **The bot won't start and says settings are missing:** fill those in `.env`.

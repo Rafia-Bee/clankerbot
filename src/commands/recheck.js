@@ -1,7 +1,8 @@
 // The /recheck command: looks saved characters up again, fixes nicknames, and moves members between guild and guest roles.
 //   recheckMember  looks one member's character up and updates their roles, nickname and saved character
 //   recheckOne     rechecks one member and replies straight away
-//   recheckAll     rechecks every verified member in the background and posts a summary in the channel
+//   recheckAll     rechecks every verified member of the server in the background (one run per server at a time)
+//                  and posts a summary in the channel
 //   execute        checks permissions and setup, and picks one or all
 
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, escapeMarkdown } = require("discord.js");
@@ -15,10 +16,10 @@ const { getStore } = require("../store");
 
 const REASON = "Recheck: in-game name and legion";
 
-let running = false;
+const running = new Set();
 
 async function recheckMember(member, saved) {
-  const config = getVerifyConfig();
+  const config = getVerifyConfig(member.guild.id);
   const result = await lookupCharacter(saved.char_name, { fresh: true });
   const decision = recheckDecision(saved, result, { legion: config.legion });
   if (decision.action !== "update") return decision;
@@ -40,12 +41,12 @@ async function recheckMember(member, saved) {
     nicknameResult = "cannot";
   }
 
-  getStore().updateCharacter(member.id, { name: decision.character.name, legion: decision.character.legion });
+  getStore().updateCharacter(member.guild.id, member.id, { name: decision.character.name, legion: decision.character.legion });
   return { ...decision, move: roleProblem ? null : move, roleProblem, nicknameResult };
 }
 
 async function recheckOne(interaction, user) {
-  const saved = getStore().getVerification(user.id);
+  const saved = getStore().getVerification(interaction.guildId, user.id);
   if (!saved) {
     return interaction.reply({ content: `${user} hasn't verified.`, flags: MessageFlags.Ephemeral });
   }
@@ -62,7 +63,7 @@ async function recheckOne(interaction, user) {
 
   const outcome = await recheckMember(member, saved);
   return interaction.editReply(
-    recheckMessage(outcome, { user: `${user}`, legion: getVerifyConfig().legion, name: saved.char_name })
+    recheckMessage(outcome, { user: `${user}`, legion: getVerifyConfig(interaction.guildId).legion, name: saved.char_name })
   );
 }
 
@@ -72,10 +73,11 @@ function secondsPerLookup() {
 }
 
 async function recheckAll(interaction) {
-  if (running) {
+  const guildId = interaction.guildId;
+  if (running.has(guildId)) {
     return interaction.reply({ content: "A recheck is already running.", flags: MessageFlags.Ephemeral });
   }
-  const rows = getStore().listConfirmedVerifications();
+  const rows = getStore().listConfirmedVerifications(guildId);
   if (rows.length === 0) {
     return interaction.reply({ content: "Nobody has verified yet.", flags: MessageFlags.Ephemeral });
   }
@@ -86,7 +88,7 @@ async function recheckAll(interaction) {
     flags: MessageFlags.Ephemeral,
   });
 
-  running = true;
+  running.add(guildId);
   const totals = {
     renamed: [],
     toGuild: [],
@@ -130,10 +132,10 @@ async function recheckAll(interaction) {
       }
     }
     await interaction.channel
-      .send({ content: recheckSummary(totals, { legion: getVerifyConfig().legion }), allowedMentions: { parse: [] } })
+      .send({ content: recheckSummary(totals, { legion: getVerifyConfig(guildId).legion }), allowedMentions: { parse: [] } })
       .catch((error) => console.warn(`Couldn't post the recheck summary: ${error.message}`));
   } finally {
-    running = false;
+    running.delete(guildId);
   }
 }
 
@@ -152,7 +154,7 @@ module.exports = {
         flags: MessageFlags.Ephemeral,
       });
     }
-    const missing = missingRoles();
+    const missing = missingRoles(interaction.guildId);
     if (missing.length > 0) {
       return interaction.reply({
         content: `Verification isn't set up yet. Missing: ${missing.join(", ")}. A server admin can pick them with /settings.`,

@@ -10,7 +10,7 @@ const { isStreamingOnTwitch, streamingRoleChange } = require("./rules");
 
 function createStreamingRole(client, store = getStore()) {
   function streamingRoleIn(guild) {
-    const roleId = store.getServerSettings().STREAMING_ROLE_ID;
+    const roleId = store.getServerSettings(guild.id).STREAMING_ROLE_ID;
     return (roleId && guild.roles.cache.get(roleId)) || null;
   }
 

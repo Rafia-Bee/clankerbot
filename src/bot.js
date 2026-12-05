@@ -5,8 +5,9 @@
 // Suggests choices while someone types a command option that asks for them (like /count's counter).
 // Gives the streaming role to members while they're live on Twitch (see streaming/role.js).
 // Hides GIF previews in channels where /hidegifs is on (see hideGifs/hider.js).
-//   checkSettings      stops the bot with a clear message when a setting is missing or wrong, copies old role lines
-//                      from .env into the database once, and warns when verification roles aren't picked yet
+//   checkSettings      stops the bot with a clear message when a setting is missing or wrong, and copies old role lines
+//                      from .env into the database once
+//   warnMissingRoles   lists, for each server, the verification roles that aren't picked yet
 //   loadCommands       reads every command file in src/commands, and which buttons each one handles
 //   replyWithError     tells the person something failed, whether or not it already replied
 
@@ -45,9 +46,14 @@ function checkSettings() {
       process.exit(1);
     }
   }
-  const missingRoleNames = missingRoles();
-  if (missingRoleNames.length > 0) {
-    console.warn(`Verification is off until these are picked with /settings: ${missingRoleNames.join(", ")}`);
+}
+
+function warnMissingRoles(guilds) {
+  for (const guild of guilds) {
+    const missing = missingRoles(guild.id);
+    if (missing.length > 0) {
+      console.warn(`Verification is off in ${guild.name} until these are picked with /settings: ${missing.join(", ")}`);
+    }
   }
 }
 
@@ -110,6 +116,7 @@ const streamingRole = createStreamingRole(client);
 
 client.once("clientReady", () => {
   console.log(`Logged in as ${client.user.tag}`);
+  warnMissingRoles(client.guilds.cache.values());
   startTicketCleanup(client);
   voiceHubs.checkOnStartup().catch((error) => console.error("Voice hub startup check failed:", error));
   streamingRole.checkOnStartup().catch((error) => console.error("Streaming role startup check failed:", error));

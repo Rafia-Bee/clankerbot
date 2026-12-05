@@ -136,7 +136,7 @@ test("the old bad word counts and settings move into a 'Bad words' counter once"
       ('BAD_WORD_REACTION', '"\u{1F602}"', NULL, 0), ('BAD_WORD_LEADERBOARD_TITLE', '"Naughty List"', NULL, 0);
   `);
   db.close();
-  const old = openStore(dbPath);
+  const old = openStore(dbPath, { mainGuildId: "1" });
   const [counter] = old.listCounters("1");
   assert.deepEqual(
     { ...counter, id: undefined },

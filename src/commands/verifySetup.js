@@ -35,8 +35,8 @@ const POST_PERMISSIONS = [
 
 const inProgress = new Set();
 
-function defaultDescription() {
-  const { legion } = getVerifyConfig();
+function defaultDescription(guildId) {
+  const { legion } = getVerifyConfig(guildId);
   return `Click **Verify** and type your AION 2 character name.\n\nMembers of ${legion} get the guild roles. Everyone else gets the Guest role.`;
 }
 
@@ -57,7 +57,7 @@ async function showVerifyForm(interaction) {
 
 async function submitVerification(interaction) {
   const discordId = interaction.user.id;
-  if (missingRoles().length > 0) {
+  if (missingRoles(interaction.guildId).length > 0) {
     return interaction.reply({
       content: "Verification isn't set up yet. Please let a moderator know.",
       flags: MessageFlags.Ephemeral,
@@ -73,14 +73,14 @@ async function submitVerification(interaction) {
   try {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const typedName = interaction.fields.getTextInputValue(NAME_FIELD).trim();
-    const config = getVerifyConfig();
+    const config = getVerifyConfig(interaction.guildId);
     const { serverName, maxNameLength } = getLookupConfig();
     const store = getStore();
 
     const result = await lookupCharacter(typedName);
     const claimOwnerId =
       result.status === "found"
-        ? store.findClaimOwner({ characterId: result.character.characterId, name: result.character.name })
+        ? store.findClaimOwner(interaction.guildId, { characterId: result.character.characterId, name: result.character.name })
         : null;
     let decision = decideVerification({ typedName, result, claimOwnerId, discordId, legion: config.legion });
     if (result.status === "unavailable") console.warn(`Verify ${typedName}: every site failed (${result.reason})`);
@@ -89,6 +89,7 @@ async function submitVerification(interaction) {
     const changes = roleChanges(decision.outcome, config, decision.character?.className);
     if (changes) {
       const saved = store.saveVerification({
+        guildId: interaction.guildId,
         discordId,
         charName: decision.character?.name ?? decision.nickname,
         characterId: decision.character?.characterId ?? null,
@@ -132,7 +133,7 @@ module.exports = {
         flags: MessageFlags.Ephemeral,
       });
     }
-    const missing = missingRoles();
+    const missing = missingRoles(interaction.guildId);
     if (missing.length > 0) {
       return interaction.reply({
         content: `Verification isn't set up yet. Missing: ${missing.join(", ")}. A server admin can pick them with /settings.`,
@@ -148,7 +149,7 @@ module.exports = {
 
     const embed = new EmbedBuilder()
       .setTitle("Verify")
-      .setDescription(interaction.options.getString("message")?.replaceAll("\\n", "\n") || defaultDescription())
+      .setDescription(interaction.options.getString("message")?.replaceAll("\\n", "\n") || defaultDescription(interaction.guildId))
       .setColor(0x8e5cf7);
     const button = new ButtonBuilder().setCustomId(START_ID).setLabel("Verify").setStyle(ButtonStyle.Success);
     await interaction.channel.send({

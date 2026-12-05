@@ -58,7 +58,7 @@ function backButton() {
 }
 
 function mainView(guild, note = "") {
-  const values = { ...getStore().getServerSettings(), COUNTERS: getStore().listCounters(guild.id).map((c) => c.name) };
+  const values = { ...getStore().getServerSettings(guild.id), COUNTERS: getStore().listCounters(guild.id).map((c) => c.name) };
   const missing = missingRequired(values);
   const problems = findProblems(values, guildChecks(guild));
   const lines = [
@@ -90,8 +90,8 @@ function mainView(guild, note = "") {
   return { content: "", embeds: [embed], components: [new ActionRowBuilder().addComponents(picker)] };
 }
 
-function roleView(setting) {
-  const value = getStore().getServerSettings()[setting.key];
+function roleView(setting, guild) {
+  const value = getStore().getServerSettings(guild.id)[setting.key];
   const embed = new EmbedBuilder()
     .setColor(0x8e5cf7)
     .setTitle(setting.label)
@@ -105,8 +105,8 @@ function roleView(setting) {
   };
 }
 
-function roleMapView(setting) {
-  const list = getStore().getServerSettings()[setting.key] ?? [];
+function roleMapView(setting, guild) {
+  const list = getStore().getServerSettings(guild.id)[setting.key] ?? [];
   const embed = new EmbedBuilder()
     .setColor(0x8e5cf7)
     .setTitle(setting.label)
@@ -152,16 +152,17 @@ function addEntryModal(setting) {
 }
 
 function save(interaction, setting, value) {
-  const before = getStore().getServerSettings()[setting.key];
-  getStore().setServerSetting(setting.key, isEmpty(value) ? null : value, interaction.user.id);
-  clearVerifyConfig();
+  const guildId = interaction.guildId;
+  const before = getStore().getServerSettings(guildId)[setting.key];
+  getStore().setServerSetting(guildId, setting.key, isEmpty(value) ? null : value, interaction.user.id);
+  clearVerifyConfig(guildId);
   const show = (v) => (isEmpty(v) ? "not set" : JSON.stringify(v));
-  console.log(`Setting ${setting.key} changed by ${interaction.user.tag}: ${show(before)} -> ${show(value)}`);
+  console.log(`Setting ${setting.key} in ${interaction.guild.name} changed by ${interaction.user.tag}: ${show(before)} -> ${show(value)}`);
 }
 
 function viewFor(setting, guild) {
   if (setting.kind === "counters") return countersView(guild.id);
-  return setting.kind === "roleMap" ? roleMapView(setting) : roleView(setting);
+  return setting.kind === "roleMap" ? roleMapView(setting, guild) : roleView(setting, guild);
 }
 
 async function handleComponent(interaction) {
@@ -182,13 +183,13 @@ async function handleComponent(interaction) {
     return interaction.update(mainView(interaction.guild, `Saved **${setting.label}**.`));
   }
   if (action === "remove") {
-    const list = getStore().getServerSettings()[setting.key] ?? [];
+    const list = getStore().getServerSettings(interaction.guildId)[setting.key] ?? [];
     save(interaction, setting, removeRoleMapEntry(list, interaction.values[0]));
-    return interaction.update(roleMapView(setting));
+    return interaction.update(roleMapView(setting, interaction.guild));
   }
   if (action === "addsave") {
     const roleId = interaction.fields.getSelectedRoles("role")?.first()?.id;
-    const list = getStore().getServerSettings()[setting.key] ?? [];
+    const list = getStore().getServerSettings(interaction.guildId)[setting.key] ?? [];
     let updated;
     try {
       updated = addRoleMapEntry(list, interaction.fields.getTextInputValue("name"), roleId);
@@ -196,7 +197,7 @@ async function handleComponent(interaction) {
       return interaction.reply({ content: error.message, flags: MessageFlags.Ephemeral });
     }
     save(interaction, setting, updated);
-    return interaction.update(roleMapView(setting));
+    return interaction.update(roleMapView(setting, interaction.guild));
   }
 }
 
@@ -226,7 +227,7 @@ function saveTypedOptions(interaction) {
   );
   const className = interaction.options.getString("class");
   const classRoleId = interaction.options.getRole("class-role")?.id;
-  const values = getStore().getServerSettings();
+  const values = getStore().getServerSettings(interaction.guildId);
   let changes;
   try {
     changes = changesFromOptions(values, { ...typed, className, classRoleId });
@@ -239,7 +240,7 @@ function saveTypedOptions(interaction) {
     setting.kind === "roleMap" ? `- Class role for ${className}: <@&${classRoleId}>` : `- ${setting.label}: <@&${value}>`
   );
   const labels = changes.map(({ setting }) => setting.label);
-  const problems = findProblems(getStore().getServerSettings(), guildChecks(interaction.guild)).filter((problem) =>
+  const problems = findProblems(getStore().getServerSettings(interaction.guildId), guildChecks(interaction.guild)).filter((problem) =>
     labels.some((label) => problem.startsWith(`${label}:`))
   );
   const lines = ["**Saved:**", ...saved];

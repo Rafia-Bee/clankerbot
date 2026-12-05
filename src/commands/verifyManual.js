@@ -37,7 +37,7 @@ module.exports = {
       });
     }
 
-    const missing = missingRoles();
+    const missing = missingRoles(interaction.guildId);
     if (missing.length > 0) {
       return interaction.reply({
         content: `Verification isn't set up yet. Missing: ${missing.join(", ")}. A server admin can pick them with /settings.`,
@@ -52,12 +52,12 @@ module.exports = {
     const member = await fetchFreshMember(interaction.guild, user.id);
     if (!member) return interaction.editReply(`${user} isn't in the server.`);
 
-    const config = getVerifyConfig();
+    const config = getVerifyConfig(interaction.guildId);
     const { serverName, maxNameLength } = getLookupConfig();
     const store = getStore();
     const result = await lookupCharacter(typedName);
     const ownerOf = (character) =>
-      store.findClaimOwner({ characterId: character.characterId, name: character.name });
+      store.findClaimOwner(interaction.guildId, { characterId: character.characterId, name: character.name });
     const claimOwnerId = result.status === "found" ? ownerOf(result.character) : null;
     let decision = decideManual({
       typedName,
@@ -72,6 +72,7 @@ module.exports = {
     const changes = roleChanges(decision.outcome, config, decision.character?.className);
     if (changes) {
       const saved = store.saveVerification({
+        guildId: interaction.guildId,
         discordId: member.id,
         charName: decision.character?.name ?? decision.nickname,
         characterId: decision.character?.characterId ?? null,

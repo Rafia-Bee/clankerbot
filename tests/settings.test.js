@@ -139,27 +139,36 @@ test("server settings in the database", async (t) => {
   t.after(() => store.close());
 
   await t.test("saves, reads and clears settings", () => {
-    store.setServerSetting("GUILD_ROLE_ID", "1", "admin");
-    store.setServerSetting("CLASS_ROLES", [{ name: "Ranger", roleId: "2" }], "admin");
-    assert.deepEqual(store.getServerSettings(), {
+    store.setServerSetting("1", "GUILD_ROLE_ID", "1", "admin");
+    store.setServerSetting("1", "CLASS_ROLES", [{ name: "Ranger", roleId: "2" }], "admin");
+    assert.deepEqual(store.getServerSettings("1"), {
       GUILD_ROLE_ID: "1",
       CLASS_ROLES: [{ name: "Ranger", roleId: "2" }],
     });
-    store.setServerSetting("GUILD_ROLE_ID", null, "admin");
-    assert.deepEqual(Object.keys(store.getServerSettings()), ["CLASS_ROLES"]);
+    store.setServerSetting("1", "GUILD_ROLE_ID", null, "admin");
+    assert.deepEqual(Object.keys(store.getServerSettings("1")), ["CLASS_ROLES"]);
+  });
+
+  await t.test("each server has its own settings", () => {
+    store.setServerSetting("2", "GUILD_ROLE_ID", "5", "admin");
+    assert.deepEqual(store.getServerSettings("2"), { GUILD_ROLE_ID: "5" });
+    assert.equal(store.getServerSettings("1").GUILD_ROLE_ID, undefined);
+    store.setServerSetting("2", "GUILD_ROLE_ID", null, "admin");
+    assert.deepEqual(store.getServerSettings("2"), {});
+    assert.deepEqual(Object.keys(store.getServerSettings("1")), ["CLASS_ROLES"]);
   });
 
   await t.test("copies from .env only once and never overwrites a saved value", () => {
-    const first = store.importServerSettingsOnce([
+    const first = store.importServerSettingsOnce("1", [
       { key: "CLASS_ROLES", value: [] },
       { key: "TRUSTED_ROLE_ID", value: "9" },
     ]);
     assert.deepEqual(first, ["TRUSTED_ROLE_ID"]);
-    assert.deepEqual(store.getServerSettings().CLASS_ROLES, [{ name: "Ranger", roleId: "2" }]);
+    assert.deepEqual(store.getServerSettings("1").CLASS_ROLES, [{ name: "Ranger", roleId: "2" }]);
 
-    store.setServerSetting("TRUSTED_ROLE_ID", null, "admin");
-    assert.equal(store.importServerSettingsOnce([{ key: "TRUSTED_ROLE_ID", value: "9" }]), null);
-    assert.equal(store.getServerSettings().TRUSTED_ROLE_ID, undefined);
+    store.setServerSetting("1", "TRUSTED_ROLE_ID", null, "admin");
+    assert.equal(store.importServerSettingsOnce("1", [{ key: "TRUSTED_ROLE_ID", value: "9" }]), null);
+    assert.equal(store.getServerSettings("1").TRUSTED_ROLE_ID, undefined);
   });
 });
 

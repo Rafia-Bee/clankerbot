@@ -22,13 +22,13 @@ module.exports = {
 
     const user = interaction.options.getUser("user");
     const store = getStore();
-    const saved = store.getVerification(user.id);
+    const saved = store.getVerification(interaction.guildId, user.id);
     if (!saved) {
       return interaction.reply({ content: `${user} hasn't verified.`, flags: MessageFlags.Ephemeral });
     }
 
-    store.removeVerification(user.id);
-    const { guildRoleId, trustedRoleId, guestRoleId, classRoles } = getVerifyConfig();
+    store.removeVerification(interaction.guildId, user.id);
+    const { guildRoleId, trustedRoleId, guestRoleId, classRoles } = getVerifyConfig(interaction.guildId);
     const member = await fetchFreshMember(interaction.guild, user.id);
     let rolesNote = "";
     if (!member) {
