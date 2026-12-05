@@ -10,16 +10,17 @@ Object.assign(process.env, {
   LOOKUP_CACHE_TTL_MS: "60000",
   PLAYNC_SEARCH_URL: "https://search.test/aion2global/search/v2/character",
   PLAYNC_BASE_URL: "https://nc.test",
-  PLAYNC_REGION: "eu",
-  PLAYNC_SERVER_ID: "2301",
   PLAYNC_MIN_REQUEST_GAP_MS: "0",
   SHUGO_BASE_URL: "https://shugo.test/character",
-  SHUGO_REGION_PATH: "global/eu-israphel",
   SHUGO_MIN_REQUEST_GAP_MS: "0",
 });
 
 const { parseLookupSources } = require("../src/lookup/config");
 const { lookupCharacter, lookupEvents, resetLookupState } = require("../src/lookup/lookup");
+const { serverById } = require("../src/lookup/servers");
+
+const ISRAPHEL = serverById(2301);
+const SIEL_NA = serverById(1101);
 const { findExactMatch, parseProfile } = require("../src/lookup/plaync");
 
 const searchHit = (extra = {}) => ({
@@ -149,7 +150,7 @@ test("maps a profile to the bot's character fields", () => {
 });
 
 test("searches on the configured server, then reads the profile with the ID encoded once", async () => {
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.status, "found");
   assert.equal(result.character.source, "plaync");
   assert.equal(result.character.gearScore, 1686);
@@ -168,20 +169,33 @@ test("searches on the configured server, then reads the profile with the ID enco
   assert.equal(calls[1].options.headers["User-Agent"], "Clanker test");
 });
 
+test("searches another game server with its own region and number", async () => {
+  replies.search = () => json(200, searchReply([searchHit({ serverId: 1101, serverName: "Siel", region: "nae" })]));
+  replies.info = () => json(200, infoReply({ serverId: 1101, serverName: "Siel" }));
+  const result = await lookupCharacter("KFC", SIEL_NA);
+  assert.equal(result.status, "found");
+  const search = new URL(calls[0].url);
+  assert.equal(search.searchParams.get("region"), "nae");
+  assert.equal(search.searchParams.get("serverId"), "1101");
+  const info = new URL(calls[1].url);
+  assert.equal(info.searchParams.get("region"), "nae");
+  assert.equal(result.character.url, "https://nc.test/en-us/characters/1101/abc123%3D?region=nae");
+});
+
 test("only partial matches count as not found, and shugo.gg is asked before giving up", async () => {
   replies.search = () => json(200, searchReply([searchHit({ name: "<strong>KFC</strong>s" })]));
-  const hidden = await lookupCharacter("KFC");
+  const hidden = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(hidden.character.source, "shugo");
 
   replies.shugo = () => new Response("", { status: 404 });
-  const missing = await lookupCharacter("Nobody");
+  const missing = await lookupCharacter("Nobody", ISRAPHEL);
   assert.equal(missing.status, "not_found");
 });
 
 test("a profile that's gone counts as not found", async () => {
   replies.info = () => json(404, { code: "resource.not_found" });
   replies.shugo = () => new Response("", { status: 404 });
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.status, "not_found");
 });
 
@@ -190,24 +204,24 @@ test("falls back to shugo.gg when the official site fails", async () => {
   lookupEvents.on("down", (event) => events.push(event.reason));
   replies.search = serverError;
 
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.character.source, "shugo");
   assert.deepEqual(events, ["http 500"]);
 });
 
 test("a broken profile reply falls back to shugo.gg", async () => {
   replies.info = () => new Response("<html>", { status: 200 });
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.character.source, "shugo");
 });
 
 test("a rate limit pauses the official site until retry-after", async () => {
   replies.search = () => json(429, {}, { "retry-after": "30" });
   replies.shugo = serverError;
-  await lookupCharacter("KFC");
+  await lookupCharacter("KFC", ISRAPHEL);
   calls = [];
 
-  const result = await lookupCharacter("Other");
+  const result = await lookupCharacter("Other", ISRAPHEL);
   assert.equal(result.status, "unavailable");
   assert.match(result.reason, /aion2\.plaync\.com: rate_limited/);
   assert.deepEqual(sitesCalled(), ["shugo"]);

@@ -461,7 +461,7 @@ What counts as a GIF: Tenor, Giphy and Klipy links (that's what Discord's GIF bu
 
 `/whois` looks characters up on the official AION 2 site ([aion2.plaync.com](https://aion2.plaync.com)) first. When that doesn't answer, it asks [aion2index.com](https://aion2index.com), and then [shugo.gg](https://shugo.gg). `LOOKUP_SOURCES` in `.env` changes the order, or picks fewer sites (`plaync`, `aion2index`, `shugo`).
 
-The official site needs no key. It's the same data NCSOFT's own character page shows, but it isn't a documented service, so NCSOFT can change or block it without warning. That's why the other two stay as backups. Its settings (`PLAYNC_REGION`, `PLAYNC_SERVER_ID` and so on) all have defaults for Europe, Israphel.
+The official site needs no key. It's the same data NCSOFT's own character page shows, but it isn't a documented service, so NCSOFT can change or block it without warning. That's why the other two stay as backups. Its settings all have defaults. `PLAYNC_SERVER_ID` picks the game server for all three sites, Israphel in Europe (2301) when empty.
 
 - When a site fails, the bot uses the next one first for 5 minutes (`LOOKUP_FAILOVER_MINUTES`), then tries it again. The bot's log says when a site stops or starts working.
 - When the game itself isn't answering, aion2index only has older saved data. The bot asks shugo.gg next, and only shows the older data if shugo.gg fails too. The reply then says how old it is.

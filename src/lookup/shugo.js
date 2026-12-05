@@ -1,19 +1,20 @@
 // Looks characters up on shugo.gg by reading the data block in the character's page.
-//   profileUrl      the character's page on shugo.gg
+//   profileUrl      the character's page on shugo.gg, on a game server
 //   parseProfile    turns the page's data block into the bot's character fields
-//   fetchCharacter  downloads and reads a character's page
+//   fetchCharacter  downloads and reads a character's page on a game server
 
 const { getLookupConfig } = require("./config");
 const { createLimiter } = require("./limiter");
+const { shugoPath } = require("./servers");
 
 const PROFILE_JSON_RE =
   /<script type="application\/json" id="shugo-profile">([\s\S]*?)<\/script>/;
 
 const limiter = createLimiter(() => getLookupConfig().shugo.minRequestGapMs);
 
-function profileUrl(name) {
-  const { baseUrl, regionPath } = getLookupConfig().shugo;
-  return `${baseUrl}/${regionPath}/${encodeURIComponent(name)}`;
+function profileUrl(name, server) {
+  const { baseUrl } = getLookupConfig().shugo;
+  return `${baseUrl}/${shugoPath(server)}/${encodeURIComponent(name)}`;
 }
 
 function parseProfile(html) {
@@ -41,13 +42,13 @@ function parseProfile(html) {
   };
 }
 
-async function fetchCharacter(name) {
+async function fetchCharacter(name, server) {
   if (limiter.isPaused()) {
     return { status: "unavailable", reason: "rate_limited" };
   }
 
   const config = getLookupConfig();
-  const url = profileUrl(name);
+  const url = profileUrl(name, server);
   let res;
   try {
     res = await fetch(url, {
@@ -82,7 +83,7 @@ async function fetchCharacter(name) {
 module.exports = {
   name: "shugo",
   label: "shugo.gg",
-  lookup: (name) => limiter.run(() => fetchCharacter(name)),
+  lookup: (name, server) => limiter.run(() => fetchCharacter(name, server)),
   reset: () => limiter.reset(),
   profileUrl,
   parseProfile,

@@ -3,23 +3,18 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadLookupConfig, parseLookupSources } = require("../src/lookup/config");
 
-test("defaults look up Israphel on the official site first, then aion2index, then shugo.gg", () => {
+test("defaults look up on the official site first, then aion2index, then shugo.gg", () => {
   const config = loadLookupConfig({ AION2INDEX_API_KEY: "key" });
   assert.deepEqual(config.sources, ["plaync", "aion2index", "shugo"]);
-  assert.equal(config.serverName, "Israphel");
   assert.equal(config.maxNameLength, 32);
   assert.equal(config.failoverMinutes, 5);
   assert.equal(config.plaync.searchUrl, "https://api-search.plaync.com/aion2global/search/v2/character");
   assert.equal(config.plaync.baseUrl, "https://aion2.plaync.com");
-  assert.equal(config.plaync.region, "eu");
-  assert.equal(config.plaync.serverId, 2301);
   assert.equal(config.plaync.minRequestGapMs, 2000);
   assert.equal(config.aion2index.apiKey, "key");
   assert.equal(config.aion2index.baseUrl, "https://aion2index.com/api/v1/characters");
-  assert.equal(config.aion2index.regionPath, "eu/israphel");
   assert.equal(config.aion2index.minRequestGapMs, 4000);
   assert.equal(config.shugo.baseUrl, "https://shugo.gg/character");
-  assert.equal(config.shugo.regionPath, "global/eu-israphel");
   assert.equal(config.shugo.minRequestGapMs, 3000);
 });
 
@@ -27,15 +22,17 @@ test("settings from .env replace the defaults, with extra slashes trimmed", () =
   const config = loadLookupConfig({
     LOOKUP_SOURCES: "shugo",
     SHUGO_BASE_URL: "https://shugo.test/character/",
-    SHUGO_REGION_PATH: "/global/eu-other/",
     SHUGO_MIN_REQUEST_GAP_MS: "0",
-    LOOKUP_SERVER_NAME: "Other",
   });
   assert.deepEqual(config.sources, ["shugo"]);
   assert.equal(config.shugo.baseUrl, "https://shugo.test/character");
-  assert.equal(config.shugo.regionPath, "global/eu-other");
   assert.equal(config.shugo.minRequestGapMs, 0);
-  assert.equal(config.serverName, "Other");
+});
+
+test("the default game server comes from PLAYNC_SERVER_ID, Israphel in Europe when empty", () => {
+  assert.equal(loadLookupConfig({ AION2INDEX_API_KEY: "key" }).defaultServer.id, 2301);
+  assert.equal(loadLookupConfig({ AION2INDEX_API_KEY: "key", PLAYNC_SERVER_ID: "1101" }).defaultServer.name, "Siel");
+  assert.throws(() => loadLookupConfig({ AION2INDEX_API_KEY: "key", PLAYNC_SERVER_ID: "42" }), /PLAYNC_SERVER_ID/);
 });
 
 test("aion2index without an API key is an error", () => {

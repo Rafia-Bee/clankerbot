@@ -1,26 +1,27 @@
 // Looks characters up through the aion2index.com API.
 //   profileUrl      the character's page on aion2index
-//   apiUrl          the API address for a character
+//   apiUrl          the API address for a character on a game server
 //   parseCharacter  turns an API response into the bot's character fields
 //   errorCode       reads the error code from a failed API response
-//   fetchCharacter  asks the API for a character; older saved data comes back as "stale"
+//   fetchCharacter  asks the API for a character on a game server; older saved data comes back as "stale"
 
 const { getLookupConfig } = require("./config");
 const { createLimiter } = require("./limiter");
+const { aion2indexPath } = require("./servers");
 
 const FACTIONS = { asmodian: "Asmodians", elyos: "Elyos" };
 const REQUIRED_FIELDS = ["characterId", "name", "faction", "server", "level"];
 
 const limiter = createLimiter(() => getLookupConfig().aion2index.minRequestGapMs);
 
-function profileUrl(name) {
-  const { baseUrl, regionPath } = getLookupConfig().aion2index;
-  return `${new URL(baseUrl).origin}/c/${regionPath}/${encodeURIComponent(name)}`;
+function profileUrl(data) {
+  const { baseUrl } = getLookupConfig().aion2index;
+  return `${new URL(baseUrl).origin}/c/${data.region}/${data.serverSlug}/${encodeURIComponent(data.name)}`;
 }
 
-function apiUrl(name) {
-  const { baseUrl, regionPath } = getLookupConfig().aion2index;
-  return `${baseUrl}/${regionPath}/${encodeURIComponent(name)}`;
+function apiUrl(name, server) {
+  const { baseUrl } = getLookupConfig().aion2index;
+  return `${baseUrl}/${aion2indexPath(server)}/${encodeURIComponent(name)}`;
 }
 
 function parseCharacter(data) {
@@ -39,7 +40,7 @@ function parseCharacter(data) {
     combatPower: data.combatPower ?? null,
     gearScore: data.itemLevel ?? null,
     profileUpdatedAt: Date.parse(data.updatedAt) || null,
-    url: data.profileUrl || profileUrl(data.name),
+    url: data.profileUrl || profileUrl(data),
     source: "aion2index",
   };
 }
@@ -52,7 +53,7 @@ async function errorCode(res) {
   }
 }
 
-async function fetchCharacter(name) {
+async function fetchCharacter(name, server) {
   if (limiter.isPaused()) {
     return { status: "unavailable", reason: "rate_limited" };
   }
@@ -60,7 +61,7 @@ async function fetchCharacter(name) {
   const config = getLookupConfig();
   let res;
   try {
-    res = await fetch(apiUrl(name), {
+    res = await fetch(apiUrl(name, server), {
       headers: {
         Authorization: `Bearer ${config.aion2index.apiKey}`,
         Accept: "application/json",
@@ -111,7 +112,7 @@ async function fetchCharacter(name) {
 module.exports = {
   name: "aion2index",
   label: "aion2index",
-  lookup: (name) => limiter.run(() => fetchCharacter(name)),
+  lookup: (name, server) => limiter.run(() => fetchCharacter(name, server)),
   reset: () => limiter.reset(),
   profileUrl,
   parseCharacter,

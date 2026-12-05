@@ -20,11 +20,11 @@ module.exports = {
   async execute(interaction) {
     const name = interaction.options.getString("name").trim();
     await interaction.deferReply();
-    const result = await lookupCharacter(name);
-    const { serverName, maxNameLength } = getLookupConfig();
+    const { defaultServer: server, maxNameLength } = getLookupConfig();
+    const result = await lookupCharacter(name, server);
     if (result.status === "unavailable") console.warn(`/whois ${name}: every site failed (${result.reason})`);
     return interaction.editReply({
-      ...whoisReply(result, { name, serverName, maxNameLength }),
+      ...whoisReply(result, { name, serverName: server.name, maxNameLength }),
       allowedMentions: { parse: [] },
     });
   },

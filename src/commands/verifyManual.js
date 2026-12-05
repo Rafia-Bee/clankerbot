@@ -53,9 +53,10 @@ module.exports = {
     if (!member) return interaction.editReply(`${user} isn't in the server.`);
 
     const config = getVerifyConfig(interaction.guildId);
-    const { serverName, maxNameLength } = getLookupConfig();
+    const { defaultServer: server, maxNameLength } = getLookupConfig();
+    const serverName = server.name;
     const store = getStore();
-    const result = await lookupCharacter(typedName);
+    const result = await lookupCharacter(typedName, server);
     const ownerOf = (character) =>
       store.findClaimOwner(interaction.guildId, { characterId: character.characterId, name: character.name });
     const claimOwnerId = result.status === "found" ? ownerOf(result.character) : null;

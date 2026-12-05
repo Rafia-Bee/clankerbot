@@ -10,14 +10,16 @@ Object.assign(process.env, {
   LOOKUP_CACHE_TTL_MS: "60000",
   AION2INDEX_API_KEY: "test-key",
   AION2INDEX_BASE_URL: "https://a2i.test/api/v1/characters",
-  AION2INDEX_REGION_PATH: "eu/israphel",
   AION2INDEX_MIN_REQUEST_GAP_MS: "0",
   SHUGO_BASE_URL: "https://shugo.test/character",
-  SHUGO_REGION_PATH: "global/eu-israphel",
   SHUGO_MIN_REQUEST_GAP_MS: "0",
 });
 
 const { lookupCharacter, lookupEvents, resetLookupState } = require("../src/lookup/lookup");
+const { serverById } = require("../src/lookup/servers");
+
+const ISRAPHEL = serverById(2301);
+const SIEL_NA = serverById(1101);
 const { parseCharacter } = require("../src/lookup/aion2index");
 
 const apiCharacter = (extra = {}) => ({
@@ -108,7 +110,7 @@ test("maps an aion2index response to the bot's character fields", () => {
 });
 
 test("uses the primary site and sends the API key", async () => {
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.status, "found");
   assert.equal(result.stale, false);
   assert.equal(result.character.source, "aion2index");
@@ -122,11 +124,11 @@ test("falls back when the primary is down, then skips it during the failover win
   lookupEvents.on("down", (event) => events.push(event.source));
   replies.aion2index = serverError;
 
-  const first = await lookupCharacter("KFC");
+  const first = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(first.character.source, "shugo");
   assert.deepEqual(events, ["aion2index"]);
 
-  const second = await lookupCharacter("Other", { fresh: true });
+  const second = await lookupCharacter("Other", ISRAPHEL, { fresh: true });
   assert.equal(second.status, "found");
   assert.deepEqual(sitesCalled(), ["aion2index", "shugo", "shugo"]);
   assert.deepEqual(events, ["aion2index"]);
@@ -136,18 +138,18 @@ test("a down site that answers again is used and reported", async () => {
   const events = [];
   lookupEvents.on("up", (event) => events.push(event.source));
   replies.aion2index = serverError;
-  await lookupCharacter("KFC");
+  await lookupCharacter("KFC", ISRAPHEL);
 
   replies.aion2index = ok.aion2index;
   replies.shugo = serverError;
-  const result = await lookupCharacter("KFC", { fresh: true });
+  const result = await lookupCharacter("KFC", ISRAPHEL, { fresh: true });
   assert.equal(result.character.source, "aion2index");
   assert.deepEqual(events, ["aion2index"]);
 });
 
 test("older saved aion2index data is skipped when shugo.gg answers", async () => {
   replies.aion2index = stale;
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.status, "found");
   assert.equal(result.stale, false);
   assert.equal(result.character.source, "shugo");
@@ -156,7 +158,7 @@ test("older saved aion2index data is skipped when shugo.gg answers", async () =>
 test("older saved aion2index data is used when shugo.gg is down too", async () => {
   replies.aion2index = stale;
   replies.shugo = serverError;
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.status, "found");
   assert.equal(result.stale, true);
   assert.equal(result.character.source, "aion2index");
@@ -165,31 +167,31 @@ test("older saved aion2index data is used when shugo.gg is down too", async () =
 
 test("after older saved data, the next lookup asks shugo.gg first", async () => {
   replies.aion2index = stale;
-  await lookupCharacter("KFC");
+  await lookupCharacter("KFC", ISRAPHEL);
   calls = [];
 
-  await lookupCharacter("Other");
+  await lookupCharacter("Other", ISRAPHEL);
   assert.deepEqual(sitesCalled(), ["shugo"]);
 });
 
 test("not found on the primary asks the backup, and trusts two not-founds", async () => {
   replies.aion2index = notFound.aion2index;
-  const hidden = await lookupCharacter("KFC");
+  const hidden = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(hidden.character.source, "shugo");
 
   replies.shugo = notFound.shugo;
-  const missing = await lookupCharacter("Nobody");
+  const missing = await lookupCharacter("Nobody", ISRAPHEL);
   assert.equal(missing.status, "not_found");
 });
 
 test("not found on the primary doesn't wait for a site that is down", async () => {
   replies.shugo = serverError;
   replies.aion2index = serverError;
-  await lookupCharacter("KFC");
+  await lookupCharacter("KFC", ISRAPHEL);
   calls = [];
 
   replies.aion2index = notFound.aion2index;
-  const result = await lookupCharacter("Nobody", { fresh: true });
+  const result = await lookupCharacter("Nobody", ISRAPHEL, { fresh: true });
   assert.equal(result.status, "not_found");
   assert.deepEqual(sitesCalled(), ["aion2index"]);
 });
@@ -197,7 +199,7 @@ test("not found on the primary doesn't wait for a site that is down", async () =
 test("every site failing gives the reasons", async () => {
   replies.aion2index = serverError;
   replies.shugo = new Error("connection refused");
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.status, "unavailable");
   assert.match(result.reason, /aion2index: http 500/);
   assert.match(result.reason, /shugo.gg: network: connection refused/);
@@ -208,33 +210,48 @@ test("a rejected API key falls back to shugo.gg and is reported once", async () 
   lookupEvents.on("down", (event) => events.push(event.reason));
   replies.aion2index = () => json(401, { error: { code: "invalid_key", message: "nope" } });
 
-  const result = await lookupCharacter("KFC");
+  const result = await lookupCharacter("KFC", ISRAPHEL);
   assert.equal(result.character.source, "shugo");
-  await lookupCharacter("KFC", { fresh: true });
+  await lookupCharacter("KFC", ISRAPHEL, { fresh: true });
   assert.deepEqual(events, ["API key rejected (invalid_key)"]);
 });
 
 test("a rate-limited site isn't asked again until retry-after", async () => {
   replies.aion2index = () => json(429, { error: { code: "rate_limited" } }, { "retry-after": "30" });
-  await lookupCharacter("KFC");
+  await lookupCharacter("KFC", ISRAPHEL);
   replies.shugo = serverError;
   calls = [];
 
-  const result = await lookupCharacter("Other");
+  const result = await lookupCharacter("Other", ISRAPHEL);
   assert.equal(result.status, "unavailable");
   assert.match(result.reason, /aion2index: rate_limited/);
   assert.deepEqual(sitesCalled(), ["shugo"]);
 });
 
 test("results are reused for a minute", async () => {
-  await lookupCharacter("KFC");
-  await lookupCharacter("kfc");
+  await lookupCharacter("KFC", ISRAPHEL);
+  await lookupCharacter("kfc", ISRAPHEL);
   assert.deepEqual(sitesCalled(), ["aion2index"]);
 });
 
+test("another game server uses its own address, and answers aren't shared between servers", async () => {
+  await lookupCharacter("KFC", ISRAPHEL);
+  await lookupCharacter("KFC", SIEL_NA);
+  assert.deepEqual(sitesCalled(), ["aion2index", "aion2index"]);
+  assert.equal(calls[1].url, "https://a2i.test/api/v1/characters/nae/siel/KFC");
+
+  replies.aion2index = serverError;
+  await lookupCharacter("Other", SIEL_NA);
+  assert.equal(calls.at(-1).url, "https://shugo.test/character/global/nae-siel/Other");
+});
+
+test("a lookup without a game server is a mistake in the code", async () => {
+  await assert.rejects(() => lookupCharacter("KFC"), /game server/);
+});
+
 test("invalid names never reach a site", async () => {
-  assert.equal((await lookupCharacter("two words")).status, "invalid_name");
-  assert.equal((await lookupCharacter("")).status, "invalid_name");
-  assert.equal((await lookupCharacter("a".repeat(33))).status, "invalid_name");
+  assert.equal((await lookupCharacter("two words", ISRAPHEL)).status, "invalid_name");
+  assert.equal((await lookupCharacter("", ISRAPHEL)).status, "invalid_name");
+  assert.equal((await lookupCharacter("a".repeat(33), ISRAPHEL)).status, "invalid_name");
   assert.deepEqual(calls, []);
 });

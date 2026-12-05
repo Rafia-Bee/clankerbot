@@ -1,19 +1,21 @@
-// Looks characters up on the official AION 2 site (plaync.com): a name search on one server, then the profile.
+// Looks characters up on the official AION 2 site (plaync.com): a name search on one game server, then the profile.
 //   pageUrl         the character's own page on the official site
-//   findExactMatch  picks the character with exactly this name on this server out of the search results
+//   findExactMatch  picks the character with exactly this name on that server out of the search results
 //   parseProfile    turns a profile reply into the bot's character fields
 //   getJson         asks the official site for one reply and sorts out errors and rate limits
-//   fetchCharacter  searches for a name and reads the profile of the exact match
+//   fetchCharacter  searches a game server for a name and reads the profile of the exact match
 
 const { getLookupConfig } = require("./config");
 const { createLimiter } = require("./limiter");
+const { serverById } = require("./servers");
 
 const LANGUAGE = "en-US";
 
 const limiter = createLimiter(() => getLookupConfig().plaync.minRequestGapMs);
 
 function pageUrl(serverId, characterId) {
-  const { baseUrl, region } = getLookupConfig().plaync;
+  const { baseUrl } = getLookupConfig().plaync;
+  const region = serverById(serverId)?.region ?? "";
   return `${baseUrl}/en-us/characters/${serverId}/${encodeURIComponent(characterId)}?region=${region}`;
 }
 
@@ -77,12 +79,13 @@ async function getJson(url) {
   }
 }
 
-async function fetchCharacter(name) {
+async function fetchCharacter(name, server) {
   if (limiter.isPaused()) {
     return { status: "unavailable", reason: "rate_limited" };
   }
 
-  const { searchUrl, baseUrl, region, serverId } = getLookupConfig().plaync;
+  const { searchUrl, baseUrl } = getLookupConfig().plaync;
+  const { region, id: serverId } = server;
   const search = new URL(searchUrl);
   search.search = new URLSearchParams({ keyword: name, region, localeInfo: LANGUAGE, serverId }).toString();
   const found = await getJson(search.toString());
@@ -106,7 +109,7 @@ async function fetchCharacter(name) {
 module.exports = {
   name: "plaync",
   label: "aion2.plaync.com",
-  lookup: (name) => limiter.run(() => fetchCharacter(name)),
+  lookup: (name, server) => limiter.run(() => fetchCharacter(name, server)),
   reset: () => limiter.reset(),
   pageUrl,
   findExactMatch,

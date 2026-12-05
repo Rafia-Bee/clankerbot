@@ -20,7 +20,7 @@ const running = new Set();
 
 async function recheckMember(member, saved) {
   const config = getVerifyConfig(member.guild.id);
-  const result = await lookupCharacter(saved.char_name, { fresh: true });
+  const result = await lookupCharacter(saved.char_name, getLookupConfig().defaultServer, { fresh: true });
   const decision = recheckDecision(saved, result, { legion: config.legion });
   if (decision.action !== "update") return decision;
 
@@ -52,7 +52,7 @@ async function recheckOne(interaction, user) {
   }
   if (!saved.confirmed) {
     return interaction.reply({
-      content: `${user} verified as **${escapeMarkdown(saved.char_name)}**, which wasn't found on ${getLookupConfig().serverName}, so there's nothing to look up.`,
+      content: `${user} verified as **${escapeMarkdown(saved.char_name)}**, which wasn't found on ${getLookupConfig().defaultServer.name}, so there's nothing to look up.`,
       flags: MessageFlags.Ephemeral,
     });
   }

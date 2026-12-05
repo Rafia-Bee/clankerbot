@@ -74,10 +74,11 @@ async function submitVerification(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const typedName = interaction.fields.getTextInputValue(NAME_FIELD).trim();
     const config = getVerifyConfig(interaction.guildId);
-    const { serverName, maxNameLength } = getLookupConfig();
+    const { defaultServer: server, maxNameLength } = getLookupConfig();
+    const serverName = server.name;
     const store = getStore();
 
-    const result = await lookupCharacter(typedName);
+    const result = await lookupCharacter(typedName, server);
     const claimOwnerId =
       result.status === "found"
         ? store.findClaimOwner(interaction.guildId, { characterId: result.character.characterId, name: result.character.name })
