@@ -1,19 +1,27 @@
-// The settings admins pick with /settings (verification roles, the streaming role and the /count counters), and the rules around them.
+// The settings admins pick with /settings (game server, legion, verification roles, the streaming role and the /count
+// counters), and the rules around them.
 //   SETTINGS            every setting: its key (the old .env name for roles), label, kind, whether it's required,
-//                       and for roles the option name used to type it in /settings
+//                       and the option name used to type it in /settings
 //   CLASSES             the game's classes, offered in /settings' class option
 //   settingByKey        finds a setting by its key
 //   importsFromEnv      the roles found in the old .env lines, ready to copy into the database
+//   gameImportsFromEnv  the game server and legion from the old .env lines (Israphel and Entropy when empty)
+//   parseLegion         trims a typed legion name and checks it isn't empty or too long
 //   isEmpty             true when a setting has no value
 //   missingRequired     the required roles that aren't set
-//   toConfigFields      turns saved values into the role fields verification reads
-//   findProblems        deleted roles, and roles the bot can't give out
-//   describeValue       a setting's value as Discord mentions or counter names, or "not set"
+//   toConfigFields      turns saved values into the game server, legion and role fields verification reads
+//   findProblems        an unknown game server, deleted roles, and roles the bot can't give out
+//   describeValue       a setting's value as a server name, text, Discord mentions or counter names, or "not set"
 //   addRoleMapEntry     adds or replaces a class in the class role list
 //   removeRoleMapEntry  removes a class from the class role list
 //   changesFromOptions  turns the options typed in /settings into the settings to save; throws when class or class-role is missing its pair
 
+const { escapeMarkdown } = require("discord.js");
+const { serverById, serverLabel } = require("../lookup/servers");
+
 const SETTINGS = [
+  { key: "GAME_SERVER", label: "Game server", kind: "gameServer", option: "game-server", required: true, help: "The AION 2 server your members play on. Characters are looked up there, and it decides the faction." },
+  { key: "LEGION", label: "Legion", kind: "text", option: "legion", required: true, help: "The legion whose members get the Guild and Trusted roles, as the game spells it (capitals don't matter)." },
   { key: "GUILD_ROLE_ID", label: "Guild role", kind: "role", option: "guild-role", required: true, help: "Given, with the Trusted role, to members whose character is in the guild's legion." },
   { key: "TRUSTED_ROLE_ID", label: "Trusted role", kind: "role", option: "trusted-role", required: true, help: "Given together with the Guild role." },
   { key: "GUEST_ROLE_ID", label: "Guest role", kind: "role", option: "guest-role", required: true, help: "Given to everyone else who verifies: other legions, no legion, or a name not found on the server." },
@@ -25,6 +33,9 @@ const SETTINGS = [
 const CLASSES = ["Gladiator", "Templar", "Assassin", "Ranger", "Sorcerer", "Spiritmaster", "Cleric", "Chanter"];
 
 const ID = /^\d+$/;
+const MAX_LEGION_LENGTH = 50;
+const DEFAULT_SERVER_ID = "2301";
+const DEFAULT_LEGION = "Entropy";
 
 function settingByKey(key) {
   return SETTINGS.find((setting) => setting.key === key) ?? null;
@@ -54,6 +65,22 @@ function importsFromEnv(env) {
   );
 }
 
+function gameImportsFromEnv(env) {
+  const serverId = env.PLAYNC_SERVER_ID?.trim() || DEFAULT_SERVER_ID;
+  const legion = env.VERIFY_LEGION?.trim() || DEFAULT_LEGION;
+  const imports = [];
+  if (serverById(serverId)) imports.push({ key: "GAME_SERVER", value: serverId });
+  imports.push({ key: "LEGION", value: legion });
+  return imports;
+}
+
+function parseLegion(raw) {
+  const legion = String(raw ?? "").trim().replace(/\s+/g, " ");
+  if (!legion) throw new Error("The legion name can't be empty.");
+  if (legion.length > MAX_LEGION_LENGTH) throw new Error(`The legion name can be up to ${MAX_LEGION_LENGTH} letters.`);
+  return legion;
+}
+
 function isEmpty(value) {
   return value == null || value === "" || (Array.isArray(value) && value.length === 0);
 }
@@ -67,6 +94,8 @@ function toConfigFields(values) {
   const classRoles = {};
   for (const { name, roleId } of values.CLASS_ROLES ?? []) classRoles[name.toLowerCase()] = roleId;
   return {
+    gameServer: serverById(values.GAME_SERVER),
+    legion: one("LEGION"),
     guildRoleId: one("GUILD_ROLE_ID"),
     trustedRoleId: one("TRUSTED_ROLE_ID"),
     guestRoleId: one("GUEST_ROLE_ID"),
@@ -78,7 +107,11 @@ function findProblems(values, guild) {
   const problems = [];
   for (const setting of SETTINGS) {
     const value = values[setting.key];
-    if (isEmpty(value) || (setting.kind !== "role" && setting.kind !== "roleMap")) continue;
+    if (isEmpty(value)) continue;
+    if (setting.kind === "gameServer" && !serverById(value)) {
+      problems.push(`${setting.label}: not a known AION 2 server. Pick it again.`);
+    }
+    if (setting.kind !== "role" && setting.kind !== "roleMap") continue;
     if (setting.kind === "role") {
       if (!guild.hasRole(value)) problems.push(`${setting.label}: the role was deleted.`);
       else if (!guild.canGiveRole(value)) {
@@ -98,6 +131,11 @@ function findProblems(values, guild) {
 
 function describeValue(setting, value) {
   if (isEmpty(value)) return setting.kind === "counters" ? "none yet" : "not set";
+  if (setting.kind === "gameServer") {
+    const server = serverById(value);
+    return server ? serverLabel(server) : `unknown server (${value})`;
+  }
+  if (setting.kind === "text") return escapeMarkdown(value);
   if (setting.kind === "role") return `<@&${value}>`;
   if (setting.kind === "counters") return value.join(", ");
   return value.map(({ name, roleId }) => `${name} → <@&${roleId}>`).join("\n");
@@ -120,11 +158,20 @@ function removeRoleMapEntry(list, name) {
   return list.filter((entry) => entry.name.toLowerCase() !== lower);
 }
 
+function typedValue(setting, typed) {
+  if (setting.kind === "gameServer") {
+    if (!serverById(typed)) throw new Error("Pick the game server from the list that shows up while you type.");
+    return String(typed);
+  }
+  if (setting.kind === "text") return parseLegion(typed);
+  return typed;
+}
+
 function changesFromOptions(values, options) {
-  const changes = SETTINGS.filter((setting) => setting.kind === "role" && options[setting.key]).map((setting) => ({
-    setting,
-    value: options[setting.key],
-  }));
+  const typable = SETTINGS.filter((setting) => ["gameServer", "text", "role"].includes(setting.kind));
+  const changes = typable
+    .filter((setting) => options[setting.key] != null && options[setting.key] !== "")
+    .map((setting) => ({ setting, value: typedValue(setting, options[setting.key]) }));
   if (!options.className !== !options.classRoleId) throw new Error("Fill in both class and class-role to set a class role.");
   if (options.className) {
     const setting = settingByKey("CLASS_ROLES");
@@ -138,6 +185,8 @@ module.exports = {
   CLASSES,
   settingByKey,
   importsFromEnv,
+  gameImportsFromEnv,
+  parseLegion,
   isEmpty,
   missingRequired,
   toConfigFields,

@@ -1,10 +1,7 @@
 // Reads the character lookup settings from .env. Everything has a default except the aion2index API key.
 //   parseLookupSources  reads LOOKUP_SOURCES into a list of site names
-//   gameServer          reads PLAYNC_SERVER_ID into a game server (Israphel in Europe when empty)
 //   loadLookupConfig    builds the lookup settings from a set of .env values
 //   getLookupConfig     loads the settings from .env once and reuses them
-
-const { serverById } = require("./servers");
 
 const SITE_NAMES = ["plaync", "aion2index", "shugo"];
 const DEFAULT_SOURCES = ["plaync", "aion2index", "shugo"];
@@ -26,13 +23,6 @@ function trimEndSlashes(value) {
   return value.replace(/\/+$/, "");
 }
 
-function gameServer(env) {
-  const id = wholeNumber(env, "PLAYNC_SERVER_ID", 2301);
-  const server = serverById(id);
-  if (!server) throw new Error(`PLAYNC_SERVER_ID: no AION 2 server has the number ${id}`);
-  return server;
-}
-
 function parseLookupSources(raw) {
   const sources = (raw ?? "")
     .split(",")
@@ -51,7 +41,6 @@ function parseLookupSources(raw) {
 function loadLookupConfig(env) {
   const config = {
     sources: parseLookupSources(env.LOOKUP_SOURCES),
-    defaultServer: gameServer(env),
     maxNameLength: wholeNumber(env, "MAX_CHARACTER_NAME_LENGTH", 32),
     failoverMinutes: wholeNumber(env, "LOOKUP_FAILOVER_MINUTES", 5),
     userAgent: text(env, "LOOKUP_USER_AGENT", "Clanker/1.0 (Discord character lookup)"),

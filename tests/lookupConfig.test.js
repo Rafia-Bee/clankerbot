@@ -29,12 +29,6 @@ test("settings from .env replace the defaults, with extra slashes trimmed", () =
   assert.equal(config.shugo.minRequestGapMs, 0);
 });
 
-test("the default game server comes from PLAYNC_SERVER_ID, Israphel in Europe when empty", () => {
-  assert.equal(loadLookupConfig({ AION2INDEX_API_KEY: "key" }).defaultServer.id, 2301);
-  assert.equal(loadLookupConfig({ AION2INDEX_API_KEY: "key", PLAYNC_SERVER_ID: "1101" }).defaultServer.name, "Siel");
-  assert.throws(() => loadLookupConfig({ AION2INDEX_API_KEY: "key", PLAYNC_SERVER_ID: "42" }), /PLAYNC_SERVER_ID/);
-});
-
 test("aion2index without an API key is an error", () => {
   assert.throws(() => loadLookupConfig({}), /AION2INDEX_API_KEY/);
 });

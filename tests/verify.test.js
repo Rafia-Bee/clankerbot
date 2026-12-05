@@ -10,20 +10,21 @@ const found = (extra = {}, stale = false) => ({ status: "found", stale, characte
 const decide = (result, claimOwnerId = null) =>
   decideVerification({ typedName: "kfc", result, claimOwnerId, discordId: "100", legion: "Entropy" });
 
-test("reads the legion from .env and the roles from the saved settings", () => {
-  const saved = { GUILD_ROLE_ID: "1", TRUSTED_ROLE_ID: "2", GUEST_ROLE_ID: "3" };
-  assert.deepEqual(loadVerifyConfig({}, saved), {
-    legion: "Entropy",
-    guildRoleId: "1",
-    trustedRoleId: "2",
-    guestRoleId: "3",
-    classRoles: {},
-  });
-  assert.equal(loadVerifyConfig({ VERIFY_LEGION: " Other " }, saved).legion, "Other");
+test("reads the game server, legion and roles from the saved settings", () => {
+  const saved = { GAME_SERVER: "2301", LEGION: "Entropy", GUILD_ROLE_ID: "1", TRUSTED_ROLE_ID: "2", GUEST_ROLE_ID: "3" };
+  const config = loadVerifyConfig(saved);
+  assert.equal(config.gameServer.name, "Israphel");
+  assert.equal(config.legion, "Entropy");
+  assert.equal(config.guildRoleId, "1");
+  assert.equal(config.trustedRoleId, "2");
+  assert.equal(config.guestRoleId, "3");
+  assert.deepEqual(config.classRoles, {});
 });
 
-test("missing roles don't stop the bot, they're just empty", () => {
-  const config = loadVerifyConfig({}, { GUILD_ROLE_ID: "1" });
+test("missing settings don't stop the bot, they're just empty", () => {
+  const config = loadVerifyConfig({ GUILD_ROLE_ID: "1" });
+  assert.equal(config.gameServer, null);
+  assert.equal(config.legion, null);
   assert.equal(config.trustedRoleId, null);
   assert.equal(config.guestRoleId, null);
 });

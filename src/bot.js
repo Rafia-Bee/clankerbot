@@ -7,7 +7,7 @@
 // Hides GIF previews in channels where /hidegifs is on (see hideGifs/hider.js).
 //   checkSettings      stops the bot with a clear message when a setting is missing or wrong, and copies old role lines
 //                      from .env into the database once
-//   warnMissingRoles   lists, for each server, the verification roles that aren't picked yet
+//   warnMissingSettings lists, for each server, the verification settings that aren't picked yet
 //   loadCommands       reads every command file in src/commands, and which buttons each one handles
 //   replyWithError     tells the person something failed, whether or not it already replied
 
@@ -18,7 +18,7 @@ require("dotenv").config({ path: process.env.ENV_FILE, quiet: true });
 const { missingSettings } = require("./config");
 const { getLookupConfig } = require("./lookup/config");
 const { lookupEvents } = require("./lookup/lookup");
-const { importRoleSettingsFromEnv, missingRoles } = require("./verify/config");
+const { importSettingsFromEnv, missingSettings } = require("./verify/config");
 const { getStore } = require("./store");
 const { handleTicketComponent } = require("./tickets/interactions");
 const { startTicketCleanup } = require("./tickets/cleanup");
@@ -36,7 +36,7 @@ function checkSettings() {
   const checks = [
     ["lookup settings", getLookupConfig],
     ["database", getStore],
-    ["role settings", importRoleSettingsFromEnv],
+    ["settings from .env", importSettingsFromEnv],
   ];
   for (const [what, load] of checks) {
     try {
@@ -48,9 +48,9 @@ function checkSettings() {
   }
 }
 
-function warnMissingRoles(guilds) {
+function warnMissingSettings(guilds) {
   for (const guild of guilds) {
-    const missing = missingRoles(guild.id);
+    const missing = missingSettings(guild.id);
     if (missing.length > 0) {
       console.warn(`Verification is off in ${guild.name} until these are picked with /settings: ${missing.join(", ")}`);
     }
@@ -116,7 +116,7 @@ const streamingRole = createStreamingRole(client);
 
 client.once("clientReady", () => {
   console.log(`Logged in as ${client.user.tag}`);
-  warnMissingRoles(client.guilds.cache.values());
+  warnMissingSettings(client.guilds.cache.values());
   startTicketCleanup(client);
   voiceHubs.checkOnStartup().catch((error) => console.error("Voice hub startup check failed:", error));
   streamingRole.checkOnStartup().catch((error) => console.error("Streaming role startup check failed:", error));

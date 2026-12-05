@@ -4,7 +4,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require("discord.js");
 const { lookupCharacter } = require("../lookup/lookup");
 const { getLookupConfig } = require("../lookup/config");
-const { getVerifyConfig, missingRoles } = require("../verify/config");
+const { getVerifyConfig, missingSettings } = require("../verify/config");
 const { roleChanges } = require("../verify/rules");
 const { decideManual, manualMessage } = require("../verify/manual");
 const { applyVerification, fetchFreshMember } = require("../verify/member");
@@ -37,7 +37,7 @@ module.exports = {
       });
     }
 
-    const missing = missingRoles(interaction.guildId);
+    const missing = missingSettings(interaction.guildId);
     if (missing.length > 0) {
       return interaction.reply({
         content: `Verification isn't set up yet. Missing: ${missing.join(", ")}. A server admin can pick them with /settings.`,
@@ -53,7 +53,8 @@ module.exports = {
     if (!member) return interaction.editReply(`${user} isn't in the server.`);
 
     const config = getVerifyConfig(interaction.guildId);
-    const { defaultServer: server, maxNameLength } = getLookupConfig();
+    const server = config.gameServer;
+    const { maxNameLength } = getLookupConfig();
     const serverName = server.name;
     const store = getStore();
     const result = await lookupCharacter(typedName, server);

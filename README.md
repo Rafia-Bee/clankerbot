@@ -43,7 +43,7 @@ If any of these are off, the bot won't start.
 
 Copy `.env.example` to a new file called `.env` and fill in the blanks. Every line has a comment explaining what it's for.
 
-To copy an ID, turn on **Developer Mode** in Discord (**User Settings → Advanced**), then right-click the server and pick **Copy ID**. You don't need role IDs: you pick the roles in Discord with `/settings` once the bot is running (step 6).
+To copy an ID, turn on **Developer Mode** in Discord (**User Settings → Advanced**), then right-click the server and pick **Copy ID**. You don't need role IDs: you pick the game server, legion and roles in Discord with `/settings` once the bot is running (step 6).
 
 | Setting | What it is |
 | --- | --- |
@@ -51,7 +51,6 @@ To copy an ID, turn on **Developer Mode** in Discord (**User Settings → Advanc
 | `CLIENT_ID` | Developer Portal → **General Information** → **Application ID** |
 | `GUILD_ID` | Your main server's ID. Commands are added here, and settings and verifications saved before the bot kept each server apart belong to this server. |
 | `AION2INDEX_API_KEY` | The key for character lookups, from the [aion2index community panel](https://aion2index.com/communities/docs). You can use the same key as orcabot. See [Character lookups](#character-lookups). |
-| `VERIFY_LEGION` | Your legion's name as the game spells it. Starts as `Entropy`. |
 
 Everything else in `.env.example` already has a sensible value. Copy those lines over as they are.
 
@@ -68,27 +67,34 @@ npm start
 
 The first line tells Discord which slash commands the bot has. Run it again whenever a command is added or changed. When the bot is running you'll see `Logged in as Clanker#1234`.
 
-### 6. Pick the verification roles
+### 6. Pick the game server, legion and roles
 
 Run `/settings` in Discord. Only server admins (people with **Manage Server**) can use it, and only you see the reply. Each server has its own settings and its own verified members.
 
-1. The overview shows each role, what's still **Missing**, and any **Problems**.
+1. The overview shows each setting, what's still **Missing**, and any **Problems**.
 2. Pick a setting from the **Change a setting** list, then pick the role from Discord's own list. It's saved straight away, no restart needed.
+   - For **Game server**, pick the region first, then the server from the Elyos or Asmodian list.
+   - For **Legion**, press **Change** and type it.
 3. For **Class roles**, press **Add or change**, type the class name as the game spells it and pick its role. Use the **Remove** list to take one off.
 
 | Setting | What it is |
 | --- | --- |
+| Game server | The AION 2 server your members play on, like Israphel in Europe. Characters are looked up there, and it decides the faction (each server is either Elyos or Asmodian). |
+| Legion | Your legion's name as the game spells it. Its members get the Guild and Trusted roles. |
 | Guild role | Given, with the Trusted role, to members of your legion |
 | Trusted role | Given together with the Guild role |
 | Guest role | Given to everyone else who verifies |
 | Class roles | *(optional)* A role for each class. See [Class roles](#class-roles). |
 | Streaming role | *(optional)* Given to members while they're live on Twitch. See [Streaming role](#streaming-role). |
 
-Until the Guild, Trusted and Guest roles are picked, verification is off: the Verify button, `/verify-setup` and `/verify-manual` say so. The rest of the bot works as normal.
+Until the game server, legion and the Guild, Trusted and Guest roles are picked, verification is off: the Verify button, `/verify-setup` and `/verify-manual` say so. `/whois` needs the game server. The rest of the bot works as normal.
 
-**Quicker way: type the roles.** Fill in options on `/settings` to set roles without the menu. For example:
+If you change the game server later, members verified on the old one won't be found by `/recheck` any more. They need to verify again.
+
+**Quicker way: type them.** Fill in options on `/settings` to set things without the menu. For example:
 
 - `/settings guild-role:@Guild trusted-role:@Trusted guest-role:@Guest` sets all three at once.
+- `/settings game-server:israphel legion:Entropy` sets the game server and legion. While you type the server, pick it from the suggestions.
 - `/settings streaming-role:@Live` sets just the streaming role.
 - `/settings class:Ranger class-role:@Ranger` sets one class role (fill in both).
 
@@ -180,13 +186,13 @@ To deploy on every push to `master` instead, add these lines under `on:` in `.gi
 | `/ticket-panels` | List the ticket panels and how full their categories are, and edit or delete them | Manage Server |
 | `/hub-setup channel` | Make a "Create a VC" voice channel. Anyone who joins it gets their own voice channel. Pick a `channel` to use an existing voice channel instead. See [Voice hubs](#voice-hubs). | Manage Server |
 | `/role-picker-setup role message button` | Post a button that gives members `role`, and takes it away when they click again. See [Role buttons](#role-buttons). | Manage Roles |
-| `/settings` | Pick the Guild, Trusted, Guest and class roles that verification gives out, the [streaming role](#streaming-role), and make and change the [counters](#counters). Opens a menu, or fill in options like `guild-role` to set roles straight away. See [step 6](#6-pick-the-verification-roles). | Manage Server |
+| `/settings` | Pick the game server and legion, the Guild, Trusted, Guest and class roles that verification gives out, the [streaming role](#streaming-role), and make and change the [counters](#counters). Opens a menu, or fill in options like `guild-role` to set roles straight away. See [step 6](#6-pick-the-game-server-legion-and-roles). | Manage Server |
 | `/counter create`, `edit`, `delete` | Make, change or delete a [counter](#counters) by typing, instead of using the menu. | Manage Server |
 | `/verify-setup message` | Post the Verify message and button in the channel. `message` is optional text above the button (type `\n` for a new line). | Manage Server |
 | `/verify-manual user name roles` | Verify a member by hand with their character name. See [Verifying someone by hand](#verifying-someone-by-hand). | Manage Roles |
 | `/recheck user` | Look verified members up again: fix their nicknames, and move them between the Guild and Trusted roles and Guest if they joined or left the legion. Pick a `user` for one member, or leave it empty for everyone. See [Rechecking members](#rechecking-members). | Manage Roles |
 | `/unverify user` | Remove a member's character and their Guild, Trusted, Guest and class roles, so the character can be verified by someone else | Manage Roles |
-| `/whois name` | Look up an AION 2 character on Israphel and post their class, level, gear score, combat power, legion and faction in the channel, with a link to their page | Anyone |
+| `/whois name` | Look up an AION 2 character on your game server and post their class, level, gear score, combat power, legion and faction in the channel, with a link to their page | Anyone |
 | `/poll question answers duration multiple` | Post a Discord poll in the channel. See [Polls](#polls). | Anyone |
 | `/count add counter user amount` | Add to `user`'s count on a counter: 1, or `amount` (up to 100) if you fill it in. Everyone starts at 0. See [Counters](#counters). | Anyone |
 | `/count show counter user` | Show `user`'s count on a counter. | Anyone |
@@ -200,11 +206,11 @@ Discord doesn't let bots bulk delete messages older than 14 days, so `/purge` sk
 
 ## Verification
 
-Members click **Verify** under the message from `/verify-setup` and type their character name. The bot looks it up on Israphel and:
+Members click **Verify** under the message from `/verify-setup` and type their character name. The bot looks it up on your game server and:
 
-- **In your legion (`VERIFY_LEGION`):** gives them the Guild and Trusted roles and renames them to their in-game name.
+- **In your legion (picked in `/settings`):** gives them the Guild and Trusted roles and renames them to their in-game name.
 - **In another legion, or none:** gives them the Guest role and renames them.
-- **Not found on Israphel** (another server, or a typo): gives them the Guest role and renames them to what they typed. They're told to check the spelling if they're in your legion.
+- **Not found on your game server** (another server, or a typo): gives them the Guest role and renames them to what they typed. They're told to check the spelling if they're in your legion.
 - **Already linked to someone else:** changes nothing and tells them to contact a mod. Each character can only belong to one Discord account. Use `/unverify` on the other account to free it.
 - **The lookup sites aren't answering:** changes nothing and asks them to try again in a few minutes.
 
@@ -223,7 +229,7 @@ If a mod picked their roles with `/verify-manual` (for example Guild and Trusted
 
 Pick a `user` to recheck one member: only you see the reply. Without a `user`, it goes through every verified member, about 2 seconds each, and posts a summary in the channel when it's done.
 
-Members who verified with a name that wasn't found on Israphel are skipped. If a character isn't found any more (renamed or deleted in game), nothing is changed for them and the reply or summary says so: they need to verify again with their new name. If the lookup sites don't answer, nothing is changed either. Run it again later.
+Members who verified with a name that wasn't found on your game server are skipped. If a character isn't found any more (renamed or deleted in game), nothing is changed for them and the reply or summary says so: they need to verify again with their new name. If the lookup sites don't answer, nothing is changed either. Run it again later.
 
 The bot can't rename the server owner (Discord doesn't allow it), or anyone whose top role is above the bot's role.
 
@@ -233,14 +239,14 @@ If class roles are set in `/settings`, members also get the role for their chara
 
 - The class names are Gladiator, Templar, Assassin, Ranger, Sorcerer, Spiritmaster, Cleric and Chanter. Capitals don't matter.
 - If they verify again with a character of another class, the old class role is taken away.
-- If the name isn't found on Israphel, the bot can't tell the class, so class roles aren't changed.
+- If the name isn't found on your game server, the bot can't tell the class, so class roles aren't changed.
 - `/unverify` takes the class role away too.
 
 ### Verifying someone by hand
 
 `/verify-manual user name` does the same as the Verify button, for another member. Only you see the reply. The optional `roles` picks which roles they get:
 
-- **Auto** (the default): from their character's legion, like the Verify button. If the name isn't found on Israphel, or the lookup sites don't answer, the bot asks you to pick the roles instead.
+- **Auto** (the default): from their character's legion, like the Verify button. If the name isn't found on your game server, or the lookup sites don't answer, the bot asks you to pick the roles instead.
 - **Guild and Trusted** or **Guest:** they get those roles whatever their legion is. Useful when their character is hidden on the lookup sites, or when the sites are down. If the name couldn't be checked, it's saved as typed, and `/recheck` skips them. If the roles you pick aren't what their legion would give, `/recheck` keeps your choice.
 
 Getting Guild and Trusted takes the Guest role away, and getting Guest takes Guild and Trusted away, even if someone gave those roles by hand.
@@ -461,7 +467,7 @@ What counts as a GIF: Tenor, Giphy and Klipy links (that's what Discord's GIF bu
 
 `/whois` looks characters up on the official AION 2 site ([aion2.plaync.com](https://aion2.plaync.com)) first. When that doesn't answer, it asks [aion2index.com](https://aion2index.com), and then [shugo.gg](https://shugo.gg). `LOOKUP_SOURCES` in `.env` changes the order, or picks fewer sites (`plaync`, `aion2index`, `shugo`).
 
-The official site needs no key. It's the same data NCSOFT's own character page shows, but it isn't a documented service, so NCSOFT can change or block it without warning. That's why the other two stay as backups. Its settings all have defaults. `PLAYNC_SERVER_ID` picks the game server for all three sites, Israphel in Europe (2301) when empty.
+The official site needs no key. It's the same data NCSOFT's own character page shows, but it isn't a documented service, so NCSOFT can change or block it without warning. That's why the other two stay as backups. Its settings all have defaults. Which game server is searched is picked per Discord server in `/settings`, for all three sites.
 
 - When a site fails, the bot uses the next one first for 5 minutes (`LOOKUP_FAILOVER_MINUTES`), then tries it again. The bot's log says when a site stops or starts working.
 - When the game itself isn't answering, aion2index only has older saved data. The bot asks shugo.gg next, and only shows the older data if shugo.gg fails too. The reply then says how old it is.

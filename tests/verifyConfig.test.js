@@ -2,11 +2,13 @@
 process.env.CLANKER_DB_PATH = ":memory:";
 process.env.GUILD_ID = "1";
 process.env.GUILD_ROLE_ID = "11";
+process.env.PLAYNC_SERVER_ID = "1101";
+process.env.VERIFY_LEGION = "Aegis";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { getStore } = require("../src/store");
-const { getVerifyConfig, clearVerifyConfig, missingRoles, importRoleSettingsFromEnv } = require("../src/verify/config");
+const { getVerifyConfig, clearVerifyConfig, missingSettings, importSettingsFromEnv } = require("../src/verify/config");
 
 test("each server reads its own roles, and a change in one only refreshes that one", () => {
   const store = getStore();
@@ -22,15 +24,21 @@ test("each server reads its own roles, and a change in one only refreshes that o
   assert.equal(getVerifyConfig("3").guildRoleId, "31");
 });
 
-test("missing roles are counted per server", () => {
+test("missing settings are counted per server", () => {
   const store = getStore();
-  for (const key of ["GUILD_ROLE_ID", "TRUSTED_ROLE_ID", "GUEST_ROLE_ID"]) store.setServerSetting("4", key, "1", "admin");
-  assert.deepEqual(missingRoles("4"), []);
-  assert.deepEqual(missingRoles("5"), ["Guild role", "Trusted role", "Guest role"]);
+  for (const key of ["GAME_SERVER", "LEGION", "GUILD_ROLE_ID", "TRUSTED_ROLE_ID", "GUEST_ROLE_ID"]) {
+    store.setServerSetting("4", key, key === "GAME_SERVER" ? "2301" : "1", "admin");
+  }
+  assert.deepEqual(missingSettings("4"), []);
+  assert.deepEqual(missingSettings("5"), ["Game server", "Legion", "Guild role", "Trusted role", "Guest role"]);
 });
 
-test("the old .env roles are copied into the main server only", () => {
-  importRoleSettingsFromEnv();
-  assert.equal(getStore().getServerSettings("1").GUILD_ROLE_ID, "11");
-  assert.equal(getStore().getServerSettings("6").GUILD_ROLE_ID, undefined);
+test("the old .env roles, game server and legion are copied into the main server only", () => {
+  importSettingsFromEnv();
+  const main = getStore().getServerSettings("1");
+  assert.equal(main.GUILD_ROLE_ID, "11");
+  assert.equal(main.GAME_SERVER, "1101");
+  assert.equal(main.LEGION, "Aegis");
+  assert.equal(getVerifyConfig("1").gameServer.name, "Siel");
+  assert.deepEqual(getStore().getServerSettings("6"), {});
 });

@@ -12,7 +12,7 @@
 //   updateCharacter             saves a character's current name and legion after /recheck; false if someone else in that server has that name
 //   getServerSettings           the settings admins picked with /settings in one server, by their old .env name
 //   setServerSetting            saves one of a server's settings, or removes it when the value is empty
-//   importServerSettingsOnce    copies settings from the old .env lines into a server the first time only; null after that
+//   importServerSettingsOnce    copies settings from the old .env lines into a server the first time only (once per flag); null after that
 //   close                       closes the database
 //   getStore                    the shared database, opened on first use from CLANKER_DB_PATH
 
@@ -217,16 +217,16 @@ function openStore(dbPath = process.env.CLANKER_DB_PATH || DEFAULT_DB_PATH, { ma
       if (value == null) statements.deleteServerSetting.run(guildId, key);
       else statements.setServerSetting.run(guildId, key, JSON.stringify(value), updatedBy, now);
     },
-    importServerSettingsOnce(guildId, entries, now = Date.now()) {
+    importServerSettingsOnce(guildId, entries, { flag = "server_settings_imported", now = Date.now() } = {}) {
       return db.transaction(() => {
-        if (statements.state.get("server_settings_imported")) return null;
+        if (statements.state.get(flag)) return null;
         const imported = [];
         for (const { key, value } of entries) {
           if (statements.serverSetting.get(guildId, key)) continue;
           statements.setServerSetting.run(guildId, key, JSON.stringify(value), "imported from .env", now);
           imported.push(key);
         }
-        statements.setState.run("server_settings_imported", String(now));
+        statements.setState.run(flag, String(now));
         return imported;
       })();
     },

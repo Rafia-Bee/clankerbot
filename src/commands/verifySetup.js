@@ -18,7 +18,7 @@ const {
 } = require("discord.js");
 const { lookupCharacter } = require("../lookup/lookup");
 const { getLookupConfig } = require("../lookup/config");
-const { getVerifyConfig, missingRoles } = require("../verify/config");
+const { getVerifyConfig, missingSettings } = require("../verify/config");
 const { decideVerification, roleChanges, verifyMessage } = require("../verify/rules");
 const { applyVerification } = require("../verify/member");
 const { getStore } = require("../store");
@@ -57,7 +57,7 @@ async function showVerifyForm(interaction) {
 
 async function submitVerification(interaction) {
   const discordId = interaction.user.id;
-  if (missingRoles(interaction.guildId).length > 0) {
+  if (missingSettings(interaction.guildId).length > 0) {
     return interaction.reply({
       content: "Verification isn't set up yet. Please let a moderator know.",
       flags: MessageFlags.Ephemeral,
@@ -74,7 +74,8 @@ async function submitVerification(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const typedName = interaction.fields.getTextInputValue(NAME_FIELD).trim();
     const config = getVerifyConfig(interaction.guildId);
-    const { defaultServer: server, maxNameLength } = getLookupConfig();
+    const server = config.gameServer;
+    const { maxNameLength } = getLookupConfig();
     const serverName = server.name;
     const store = getStore();
 
@@ -134,7 +135,7 @@ module.exports = {
         flags: MessageFlags.Ephemeral,
       });
     }
-    const missing = missingRoles(interaction.guildId);
+    const missing = missingSettings(interaction.guildId);
     if (missing.length > 0) {
       return interaction.reply({
         content: `Verification isn't set up yet. Missing: ${missing.join(", ")}. A server admin can pick them with /settings.`,

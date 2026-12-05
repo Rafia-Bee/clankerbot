@@ -1,9 +1,10 @@
-// The /whois command: looks an AION 2 character up and posts their details in the channel for everyone.
-//   execute  looks the name up and posts the reply
+// The /whois command: looks an AION 2 character up on the server's game server and posts their details in the channel.
+//   execute  looks the name up and posts the reply, or asks for a game server to be picked in /settings first
 
-const { SlashCommandBuilder } = require("discord.js");
+const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const { lookupCharacter } = require("../lookup/lookup");
 const { getLookupConfig } = require("../lookup/config");
+const { getVerifyConfig } = require("../verify/config");
 const { whoisReply } = require("../whois");
 
 module.exports = {
@@ -19,8 +20,15 @@ module.exports = {
     ),
   async execute(interaction) {
     const name = interaction.options.getString("name").trim();
+    const server = interaction.guildId ? getVerifyConfig(interaction.guildId).gameServer : null;
+    if (!server) {
+      return interaction.reply({
+        content: "A server admin needs to pick the game server in /settings first.",
+        flags: MessageFlags.Ephemeral,
+      });
+    }
     await interaction.deferReply();
-    const { defaultServer: server, maxNameLength } = getLookupConfig();
+    const { maxNameLength } = getLookupConfig();
     const result = await lookupCharacter(name, server);
     if (result.status === "unavailable") console.warn(`/whois ${name}: every site failed (${result.reason})`);
     return interaction.editReply({

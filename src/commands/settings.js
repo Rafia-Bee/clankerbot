@@ -1,14 +1,19 @@
-// /settings: lets server admins pick the verification and streaming roles from Discord's own role picker, and make and change the /count counters.
-// The roles can also be typed as options (/settings guild-role:@Guild); with no options it opens the menu.
+// /settings: lets server admins pick the game server, the legion, the verification and streaming roles, and make and
+// change the /count counters. Settings can also be typed as options (/settings guild-role:@Guild game-server:...);
+// with no options it opens the menu.
 //   guildChecks      what findProblems needs to know about the server (does a role exist, can the bot give it)
 //   mainView         the overview: every setting, what's missing, problems, and a list to pick one to change
+//   gameServerView   the game server's screen: a region list, then that region's Elyos and Asmodian servers, and Back
+//   textView         a text setting's screen (the legion): its value, Change and Back
+//   textModal        the pop-up for typing a text setting
 //   roleView         one role's screen: a role picker and Back
 //   roleMapView      the class role list's screen: Add, Remove one, Back
 //   addEntryModal    the pop-up for adding a class with its role
 //   save             saves a setting, refreshes the verification settings and logs the change
-//   buildCommand     the /settings command with an option for each role setting, plus class and class-role
-//   saveTypedOptions saves the typed options and says what was saved, with any problems with those roles
+//   buildCommand     the /settings command with an option for the game server, legion and each role, plus class and class-role
+//   saveTypedOptions saves the typed options and says what was saved, with any problems with them
 //   handleComponent  handles every button, list and pop-up on these screens, and passes counter ones to counters/settingsScreens.js
+//   autocomplete     suggests game servers while the game-server option is typed
 
 const {
   SlashCommandBuilder,
@@ -35,8 +40,10 @@ const {
   addRoleMapEntry,
   removeRoleMapEntry,
   changesFromOptions,
+  parseLegion,
   CLASSES,
 } = require("../settings/ids");
+const { REGIONS, FACTIONS, serversIn, serverById, serverLabel, findServers } = require("../lookup/servers");
 const { countersView, handleCounterComponent } = require("../counters/settingsScreens");
 const { getStore } = require("../store");
 const { clearVerifyConfig } = require("../verify/config");
@@ -88,6 +95,64 @@ function mainView(guild, note = "") {
     );
 
   return { content: "", embeds: [embed], components: [new ActionRowBuilder().addComponents(picker)] };
+}
+
+function gameServerView(setting, guild, region = null) {
+  const value = getStore().getServerSettings(guild.id)[setting.key];
+  const shownRegion = region ?? serverById(value)?.region ?? null;
+  const embed = new EmbedBuilder()
+    .setColor(0x8e5cf7)
+    .setTitle(setting.label)
+    .setDescription(
+      `${setting.help}\n\n**Now:** ${describeValue(setting, value)}${shownRegion ? "" : "\n\nPick a region first."}`
+    );
+  const regionPicker = new StringSelectMenuBuilder()
+    .setCustomId(id("region", setting.key))
+    .setPlaceholder("Pick a region")
+    .addOptions(
+      Object.entries(REGIONS).map(([code, name]) => ({ label: name, value: code, default: code === shownRegion }))
+    );
+  const rows = [new ActionRowBuilder().addComponents(regionPicker)];
+  if (shownRegion) {
+    for (const faction of FACTIONS) {
+      const picker = new StringSelectMenuBuilder()
+        .setCustomId(id("set", setting.key, faction))
+        .setPlaceholder(`${faction} servers in ${REGIONS[shownRegion]}`)
+        .addOptions(
+          serversIn(shownRegion, faction).map((server) => ({
+            label: server.name,
+            value: String(server.id),
+            default: String(server.id) === String(value),
+          }))
+        );
+      rows.push(new ActionRowBuilder().addComponents(picker));
+    }
+  }
+  rows.push(new ActionRowBuilder().addComponents(backButton()));
+  return { content: "", embeds: [embed], components: rows };
+}
+
+function textView(setting, guild) {
+  const value = getStore().getServerSettings(guild.id)[setting.key];
+  const embed = new EmbedBuilder()
+    .setColor(0x8e5cf7)
+    .setTitle(setting.label)
+    .setDescription(`${setting.help}\n\n**Now:** ${describeValue(setting, value)}`);
+  const change = new ButtonBuilder().setCustomId(id("edit", setting.key)).setLabel("Change").setStyle(ButtonStyle.Primary);
+  return { content: "", embeds: [embed], components: [new ActionRowBuilder().addComponents(change, backButton())] };
+}
+
+function textModal(setting, current) {
+  const input = new TextInputBuilder()
+    .setCustomId("value")
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setMaxLength(50);
+  if (current) input.setValue(current);
+  return new ModalBuilder()
+    .setCustomId(id("textsave", setting.key))
+    .setTitle(setting.label)
+    .addLabelComponents(new LabelBuilder().setLabel(setting.label).setDescription(setting.help.slice(0, 100)).setTextInputComponent(input));
 }
 
 function roleView(setting, guild) {
@@ -162,6 +227,8 @@ function save(interaction, setting, value) {
 
 function viewFor(setting, guild) {
   if (setting.kind === "counters") return countersView(guild.id);
+  if (setting.kind === "gameServer") return gameServerView(setting, guild);
+  if (setting.kind === "text") return textView(setting, guild);
   return setting.kind === "roleMap" ? roleMapView(setting, guild) : roleView(setting, guild);
 }
 
@@ -177,6 +244,20 @@ async function handleComponent(interaction) {
   if (action === "back") return interaction.update(mainView(interaction.guild));
   if (action === "pick") return interaction.update(viewFor(settingByKey(interaction.values[0]), interaction.guild));
   if (action === "add") return interaction.showModal(addEntryModal(setting));
+  if (action === "region") return interaction.update(gameServerView(setting, interaction.guild, interaction.values[0]));
+  if (action === "edit") {
+    return interaction.showModal(textModal(setting, getStore().getServerSettings(interaction.guildId)[setting.key]));
+  }
+  if (action === "textsave") {
+    let value;
+    try {
+      value = parseLegion(interaction.fields.getTextInputValue("value"));
+    } catch (error) {
+      return interaction.reply({ content: error.message, flags: MessageFlags.Ephemeral });
+    }
+    save(interaction, setting, value);
+    return interaction.update(mainView(interaction.guild, `Saved **${setting.label}**.`));
+  }
 
   if (action === "set") {
     save(interaction, setting, interaction.values[0]);
@@ -201,15 +282,18 @@ async function handleComponent(interaction) {
   }
 }
 
-const ROLE_SETTINGS = SETTINGS.filter((setting) => setting.kind === "role");
+const TYPED_SETTINGS = SETTINGS.filter((setting) => ["gameServer", "text", "role"].includes(setting.kind));
 
 function buildCommand() {
   const command = new SlashCommandBuilder()
     .setName("settings")
-    .setDescription("Pick the verification and streaming roles, and the counters. Fill in options to set roles directly")
+    .setDescription("Pick the game server, legion, roles and counters. Fill in options to set them directly")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
-  for (const setting of ROLE_SETTINGS) {
-    command.addRoleOption((option) => option.setName(setting.option).setDescription(setting.help.slice(0, 100)));
+  for (const setting of TYPED_SETTINGS) {
+    const describe = (option) => option.setName(setting.option).setDescription(setting.help.slice(0, 100));
+    if (setting.kind === "role") command.addRoleOption(describe);
+    else if (setting.kind === "gameServer") command.addStringOption((option) => describe(option).setAutocomplete(true));
+    else command.addStringOption((option) => describe(option).setMaxLength(50));
   }
   return command
     .addStringOption((option) =>
@@ -223,7 +307,10 @@ function buildCommand() {
 
 function saveTypedOptions(interaction) {
   const typed = Object.fromEntries(
-    ROLE_SETTINGS.map((setting) => [setting.key, interaction.options.getRole(setting.option)?.id])
+    TYPED_SETTINGS.map((setting) => [
+      setting.key,
+      setting.kind === "role" ? interaction.options.getRole(setting.option)?.id : interaction.options.getString(setting.option),
+    ])
   );
   const className = interaction.options.getString("class");
   const classRoleId = interaction.options.getRole("class-role")?.id;
@@ -237,7 +324,9 @@ function saveTypedOptions(interaction) {
   for (const { setting, value } of changes) save(interaction, setting, value);
 
   const saved = changes.map(({ setting, value }) =>
-    setting.kind === "roleMap" ? `- Class role for ${className}: <@&${classRoleId}>` : `- ${setting.label}: <@&${value}>`
+    setting.kind === "roleMap"
+      ? `- Class role for ${className}: <@&${classRoleId}>`
+      : `- ${setting.label}: ${describeValue(setting, value)}`
   );
   const labels = changes.map(({ setting }) => setting.label);
   const problems = findProblems(getStore().getServerSettings(interaction.guildId), guildChecks(interaction.guild)).filter((problem) =>
@@ -252,6 +341,13 @@ module.exports = {
   data: buildCommand(),
   customIdPrefix: PREFIX,
   handleComponent,
+  async autocomplete(interaction) {
+    const focused = interaction.options.getFocused(true);
+    if (focused.name !== "game-server") return interaction.respond([]);
+    return interaction.respond(
+      findServers(focused.value).map((server) => ({ name: serverLabel(server), value: String(server.id) }))
+    );
+  },
   async execute(interaction) {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({ content: NOT_ADMIN, flags: MessageFlags.Ephemeral });

@@ -8,7 +8,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags, escapeMarkdown } = require("discord.js");
 const { lookupCharacter } = require("../lookup/lookup");
 const { getLookupConfig } = require("../lookup/config");
-const { getVerifyConfig, missingRoles } = require("../verify/config");
+const { getVerifyConfig, missingSettings } = require("../verify/config");
 const { roleChanges } = require("../verify/rules");
 const { recheckDecision, rolesMove, recheckMessage, recheckSummary } = require("../verify/recheck");
 const { setNickname, applyRoles, fetchFreshMember } = require("../verify/member");
@@ -20,7 +20,7 @@ const running = new Set();
 
 async function recheckMember(member, saved) {
   const config = getVerifyConfig(member.guild.id);
-  const result = await lookupCharacter(saved.char_name, getLookupConfig().defaultServer, { fresh: true });
+  const result = await lookupCharacter(saved.char_name, config.gameServer, { fresh: true });
   const decision = recheckDecision(saved, result, { legion: config.legion });
   if (decision.action !== "update") return decision;
 
@@ -52,7 +52,7 @@ async function recheckOne(interaction, user) {
   }
   if (!saved.confirmed) {
     return interaction.reply({
-      content: `${user} verified as **${escapeMarkdown(saved.char_name)}**, which wasn't found on ${getLookupConfig().defaultServer.name}, so there's nothing to look up.`,
+      content: `${user} verified as **${escapeMarkdown(saved.char_name)}**, which wasn't found on ${getVerifyConfig(interaction.guildId).gameServer.name}, so there's nothing to look up.`,
       flags: MessageFlags.Ephemeral,
     });
   }
@@ -154,7 +154,7 @@ module.exports = {
         flags: MessageFlags.Ephemeral,
       });
     }
-    const missing = missingRoles(interaction.guildId);
+    const missing = missingSettings(interaction.guildId);
     if (missing.length > 0) {
       return interaction.reply({
         content: `Verification isn't set up yet. Missing: ${missing.join(", ")}. A server admin can pick them with /settings.`,
