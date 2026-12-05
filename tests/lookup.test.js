@@ -245,6 +245,18 @@ test("another game server uses its own address, and answers aren't shared betwee
   assert.equal(calls.at(-1).url, "https://shugo.test/character/global/nae-siel/Other");
 });
 
+test("background lookups (a /recheck of everyone) wait behind ones someone is waiting on", async () => {
+  await Promise.all([
+    lookupCharacter("First", ISRAPHEL, { fresh: true, background: true }),
+    lookupCharacter("Second", ISRAPHEL, { fresh: true, background: true }),
+    lookupCharacter("Waiting", ISRAPHEL, { fresh: true }),
+  ]);
+  assert.deepEqual(
+    calls.map((call) => call.url.split("/").pop()),
+    ["First", "Waiting", "Second"]
+  );
+});
+
 test("a lookup without a game server is a mistake in the code", async () => {
   await assert.rejects(() => lookupCharacter("KFC"), /game server/);
 });

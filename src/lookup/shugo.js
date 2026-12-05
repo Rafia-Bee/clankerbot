@@ -83,7 +83,7 @@ async function fetchCharacter(name, server) {
 module.exports = {
   name: "shugo",
   label: "shugo.gg",
-  lookup: (name, server) => limiter.run(() => fetchCharacter(name, server)),
+  lookup: (name, server, options) => limiter.run(() => fetchCharacter(name, server), options),
   reset: () => limiter.reset(),
   profileUrl,
   parseProfile,

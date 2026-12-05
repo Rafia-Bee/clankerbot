@@ -1,5 +1,6 @@
 // The /recheck command: looks saved characters up again, fixes nicknames, and moves members between guild and guest roles.
 //   recheckMember  looks one member's character up and updates their roles, nickname and saved character
+//                  (as a background lookup when rechecking everyone, so Verify and /whois go first)
 //   recheckOne     rechecks one member and replies straight away
 //   recheckAll     rechecks every verified member of the server in the background (one run per server at a time)
 //                  and posts a summary in the channel
@@ -18,9 +19,9 @@ const REASON = "Recheck: in-game name and legion";
 
 const running = new Set();
 
-async function recheckMember(member, saved) {
+async function recheckMember(member, saved, { background = false } = {}) {
   const config = getVerifyConfig(member.guild.id);
-  const result = await lookupCharacter(saved.char_name, config.gameServer, { fresh: true });
+  const result = await lookupCharacter(saved.char_name, config.gameServer, { fresh: true, background });
   const decision = recheckDecision(saved, result, { legion: config.legion });
   if (decision.action !== "update") return decision;
 
@@ -110,7 +111,7 @@ async function recheckAll(interaction) {
       }
       const mention = `${member}`;
       try {
-        const outcome = await recheckMember(member, saved);
+        const outcome = await recheckMember(member, saved, { background: true });
         if (outcome.action === "not_found") {
           totals.notFound.push({ member: mention, name: escapeMarkdown(saved.char_name) });
           continue;

@@ -182,7 +182,7 @@ To deploy on every push to `master` instead, add these lines under `on:` in `.gi
 - **Update the bot after a change:** run `fly deploy`, or start the deploy from GitHub's **Actions** tab
 - **See what the bot is doing:** `fly logs`
 - **Restart it:** `fly apps restart clankerbot`
-- **Change a verification role:** use `/settings` in Discord.
+- **Change the game server, legion or a role:** use `/settings` in Discord.
 - **Change any other setting:** download the live settings, edit them, and put them back:
   ```bash
   fly ssh sftp get /data/.env server.env
@@ -193,6 +193,7 @@ To deploy on every push to `master` instead, add these lines under `on:` in `.gi
   ```
   Delete `server.env` from your PC afterwards, since it contains the bot token.
 - **New or changed commands:** run `node deploy-commands.js` from your PC.
+- **Keep a copy of the database:** run `fly ssh sftp get /data/clanker.db clanker-copy.db` and `fly ssh sftp get /data/clanker.db-wal clanker-copy.db-wal`. Do this before a big update. Fly.io also takes a snapshot of the storage every day and keeps it for a few days: `fly volumes snapshots list` shows them.
 
 ## Commands
 
@@ -243,7 +244,7 @@ Verifying again with another character replaces the old one, and the roles and n
 
 If a mod picked their roles with `/verify-manual` (for example Guild and Trusted for someone outside the legion), `/recheck` leaves their roles alone and only fixes the nickname. The reply says so. If the member verifies again themselves, their roles follow their legion again.
 
-Pick a `user` to recheck one member: only you see the reply. Without a `user`, it goes through every verified member, about 2 seconds each, and posts a summary in the channel when it's done.
+Pick a `user` to recheck one member: only you see the reply. Without a `user`, it goes through every verified member, about 2 seconds each, and posts a summary in the channel when it's done. Only one can run at a time in each server. While it runs, Verify and `/whois` (in any of your servers) still go first, so new members don't have to wait for it.
 
 Members who verified with a name that wasn't found on your game server are skipped. If a character isn't found any more (renamed or deleted in game), nothing is changed for them and the reply or summary says so: they need to verify again with their new name. If the lookup sites don't answer, nothing is changed either. Run it again later.
 

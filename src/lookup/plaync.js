@@ -109,7 +109,7 @@ async function fetchCharacter(name, server) {
 module.exports = {
   name: "plaync",
   label: "aion2.plaync.com",
-  lookup: (name, server) => limiter.run(() => fetchCharacter(name, server)),
+  lookup: (name, server, options) => limiter.run(() => fetchCharacter(name, server), options),
   reset: () => limiter.reset(),
   pageUrl,
   findExactMatch,
