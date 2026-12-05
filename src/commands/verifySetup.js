@@ -85,7 +85,7 @@ async function submitVerification(interaction) {
         ? store.findClaimOwner(interaction.guildId, { characterId: result.character.characterId, name: result.character.name })
         : null;
     let decision = decideVerification({ typedName, result, claimOwnerId, discordId, legion: config.legion });
-    if (result.status === "unavailable") console.warn(`Verify ${typedName}: every site failed (${result.reason})`);
+    if (result.status === "unavailable") console.warn(`Verify ${typedName} in ${interaction.guild.name}: every site failed (${result.reason})`);
 
     let problems = [];
     const changes = roleChanges(decision.outcome, config, decision.character?.className);
@@ -107,7 +107,7 @@ async function submitVerification(interaction) {
 
     let content = verifyMessage(decision, { legion: config.legion, serverName, maxNameLength });
     if (problems.length > 0) {
-      console.warn(`Verify ${interaction.user.tag} as ${typedName}: ${problems.join("; ")}`);
+      console.warn(`Verify ${interaction.user.tag} as ${typedName} in ${interaction.guild.name}: ${problems.join("; ")}`);
       content += "\n\nI couldn't update everything on your profile (roles or nickname). Please tell a mod.";
     }
     return interaction.editReply({ content, allowedMentions: { parse: [] } });

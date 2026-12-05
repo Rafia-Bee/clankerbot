@@ -29,7 +29,7 @@ async function recheckMember(member, saved) {
   try {
     await applyRoles(member, roleChanges(decision.outcome, config, decision.character.className), REASON);
   } catch (error) {
-    console.warn(`Recheck ${saved.discord_id} roles: ${error.message}`);
+    console.warn(`Recheck ${saved.discord_id} in ${member.guild.name} roles: ${error.message}`);
     roleProblem = true;
   }
 
@@ -37,7 +37,7 @@ async function recheckMember(member, saved) {
   try {
     nicknameResult = await setNickname(member, decision.nickname, REASON);
   } catch (error) {
-    console.warn(`Recheck ${saved.discord_id} nickname: ${error.message}`);
+    console.warn(`Recheck ${saved.discord_id} in ${member.guild.name} nickname: ${error.message}`);
     nicknameResult = "cannot";
   }
 
@@ -127,13 +127,13 @@ async function recheckAll(interaction) {
         if (outcome.keptByMod) totals.keptByMod.push(mention);
         if (outcome.nicknameResult === "unchanged" && !outcome.move && !outcome.roleProblem) totals.unchanged += 1;
       } catch (error) {
-        console.warn(`Recheck ${saved.discord_id}: ${error.message}`);
+        console.warn(`Recheck ${saved.discord_id} in ${interaction.guild.name}: ${error.message}`);
         totals.tryLater.push(mention);
       }
     }
     await interaction.channel
       .send({ content: recheckSummary(totals, { legion: getVerifyConfig(guildId).legion }), allowedMentions: { parse: [] } })
-      .catch((error) => console.warn(`Couldn't post the recheck summary: ${error.message}`));
+      .catch((error) => console.warn(`Couldn't post the recheck summary in ${interaction.guild.name}: ${error.message}`));
   } finally {
     running.delete(guildId);
   }

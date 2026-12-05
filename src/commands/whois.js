@@ -30,7 +30,7 @@ module.exports = {
     await interaction.deferReply();
     const { maxNameLength } = getLookupConfig();
     const result = await lookupCharacter(name, server);
-    if (result.status === "unavailable") console.warn(`/whois ${name}: every site failed (${result.reason})`);
+    if (result.status === "unavailable") console.warn(`/whois ${name} in ${interaction.guild.name}: every site failed (${result.reason})`);
     return interaction.editReply({
       ...whoisReply(result, { name, serverName: server.name, maxNameLength }),
       allowedMentions: { parse: [] },

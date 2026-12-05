@@ -39,7 +39,7 @@ module.exports = {
         await applyRoles(member, { add: [], remove }, "Unverified");
         rolesNote = " Took away their Guild, Trusted, Guest and class roles. Their nickname wasn't changed.";
       } catch (error) {
-        console.warn(`Unverify ${user.tag}: ${error.message}`);
+        console.warn(`Unverify ${user.tag} in ${interaction.guild.name}: ${error.message}`);
         rolesNote =
           " I couldn't remove their roles, so please do that by hand. Check my role is above Guild, Trusted, Guest and the class roles.";
       }

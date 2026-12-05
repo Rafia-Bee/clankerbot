@@ -3,7 +3,8 @@
 //   addManualRolesColumn        adds the column for mod-picked roles to databases made before it existed
 //   hasColumn                   whether a table exists and has a column
 //   moveToMainServer            rebuilds a table from before servers were kept apart, giving its rows to the main server
-//   openStore                   opens (or creates) the database file and returns the functions below, the ticket, voice, /count and /hidegifs ones
+//   openStore                   opens (or creates) the database file and returns the functions below, the ticket, voice, /count,
+//                               /hidegifs and joined/left server ones
 //   getVerification             a member's saved character in one server
 //   findClaimOwner              which member of a server a character is linked to, by character ID or confirmed name
 //   saveVerification            links a character to a member, replacing their old one (and any mod-picked roles); false if someone else in that server has it
@@ -23,6 +24,7 @@ const { TICKET_SCHEMA, createTicketStore } = require("./tickets/store");
 const { VOICE_SCHEMA, createVoiceStore } = require("./voice/store");
 const { COUNTER_SCHEMA, createCounterStore } = require("./counters/store");
 const { HIDE_GIFS_SCHEMA, createHideGifsStore } = require("./hideGifs/store");
+const { LEFT_GUILDS_SCHEMA, createGuildStore } = require("./guilds/store");
 
 const DEFAULT_DB_PATH = path.join(__dirname, "..", "data", "clanker.db");
 
@@ -115,6 +117,7 @@ function openStore(dbPath = process.env.CLANKER_DB_PATH || DEFAULT_DB_PATH, { ma
   db.exec(VOICE_SCHEMA);
   db.exec(COUNTER_SCHEMA);
   db.exec(HIDE_GIFS_SCHEMA);
+  db.exec(LEFT_GUILDS_SCHEMA);
 
   const statements = {
     get: db.prepare("SELECT * FROM verifications WHERE guild_id = ? AND discord_id = ?"),
@@ -189,6 +192,7 @@ function openStore(dbPath = process.env.CLANKER_DB_PATH || DEFAULT_DB_PATH, { ma
     ...createVoiceStore(db),
     ...createCounterStore(db),
     ...createHideGifsStore(db),
+    ...createGuildStore(db),
     getVerification: (guildId, discordId) => statements.get.get(guildId, discordId),
     findClaimOwner,
     saveVerification(row) {

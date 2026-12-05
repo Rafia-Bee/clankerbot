@@ -5,6 +5,7 @@
 // Suggests choices while someone types a command option that asks for them (like /count's counter).
 // Gives the streaming role to members while they're live on Twitch (see streaming/role.js).
 // Hides GIF previews in channels where /hidegifs is on (see hideGifs/hider.js).
+// Says hello when added to a server, and deletes a server's data 30 days after being removed (see guilds/lifecycle.js).
 //   checkSettings      stops the bot with a clear message when a setting is missing or wrong, and copies old role lines
 //                      from .env into the database once
 //   warnMissingSettings lists, for each server, the verification settings that aren't picked yet
@@ -26,6 +27,7 @@ const { createVoiceHubs } = require("./voice/hub");
 const { handleCounterMessage } = require("./counters/chat");
 const { createStreamingRole } = require("./streaming/role");
 const { getGifHider } = require("./hideGifs/hider");
+const { handleJoin, handleLeave, startGuildTracking } = require("./guilds/lifecycle");
 
 function checkSettings() {
   const missing = missingSettings(process.env, ["BOT_TOKEN"]);
@@ -121,6 +123,23 @@ client.once("clientReady", () => {
   voiceHubs.checkOnStartup().catch((error) => console.error("Voice hub startup check failed:", error));
   streamingRole.checkOnStartup().catch((error) => console.error("Streaming role startup check failed:", error));
   getGifHider().checkOnStartup(client).catch((error) => console.error("Hide GIFs startup check failed:", error));
+  try {
+    startGuildTracking(client);
+  } catch (error) {
+    console.error("Server tracking startup failed:", error);
+  }
+});
+
+client.on("guildCreate", (guild) => {
+  handleJoin(guild).catch((error) => console.error(`Welcome in ${guild.name} failed:`, error));
+});
+
+client.on("guildDelete", (guild) => {
+  try {
+    handleLeave(guild);
+  } catch (error) {
+    console.error("Remembering a left server failed:", error);
+  }
 });
 
 client.on("channelDelete", (channel) => {

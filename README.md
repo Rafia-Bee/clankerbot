@@ -27,7 +27,8 @@ npm install
    - Manage Messages, Send Polls, Add Reactions
    - Manage Roles, Manage Nicknames, Manage Channels
    - Connect, Speak, Move Members (for [voice hubs](#voice-hubs))
-4. Open the link it gives you at the bottom, pick your server, and click **Authorize**.
+4. Open the link it gives you at the bottom, pick your server, and click **Authorize**. Keep the link: it's how you add Clanker to your other servers (see [Adding Clanker to another server](#adding-clanker-to-another-server)).
+5. **Bot** tab: turn **Public Bot** off, so only you can add the bot to servers.
 
 Already invited the bot without some of these? Add them to the bot's role in **Server Settings → Roles** instead.
 
@@ -65,7 +66,9 @@ node deploy-commands.js
 npm start
 ```
 
-The first line tells Discord which slash commands the bot has. Run it again whenever a command is added or changed. When the bot is running you'll see `Logged in as Clanker#1234`.
+The first line tells Discord which slash commands the bot has, in every server it's in. Run it again whenever a command is added or changed. When the bot is running you'll see `Logged in as Clanker#1234`.
+
+To try a changed command in your main server before everyone else gets it, run `node deploy-commands.js --test`. It only updates `GUILD_ID`, and shows up there straight away. The commands then show twice in that server until you run `node deploy-commands.js` again.
 
 ### 6. Pick the game server, legion and roles
 
@@ -113,6 +116,19 @@ Run `/verify-setup` in the channel where new members should verify. See [Verific
 ### 8. Make a voice hub (optional)
 
 Run `/hub-setup` in a text channel inside the category where the voice channels should go. See [Voice hubs](#voice-hubs).
+
+## Adding Clanker to another server
+
+Clanker can be in several of your servers at once. Each server has its own settings, verified members, counters, tickets and voice hubs. Nothing is shared between them.
+
+1. Open the invite link from [step 2](#2-make-the-bot-on-discord), pick the other server and click **Authorize**. Only you can do this while **Public Bot** is off.
+2. Clanker posts a short hello in the server's system channel (the one Discord uses for join messages), if it can write there.
+3. The commands are already there if you've run `node deploy-commands.js` since this feature was added. If not, run it once.
+4. In the new server, drag Clanker's role above the roles it should give out ([step 4](#4-set-up-your-server)), then run `/settings` and pick the game server, legion and roles ([step 6](#6-pick-the-game-server-legion-and-roles)).
+
+**Removing Clanker from a server:** its data for that server is kept for 30 days, then deleted. Add it back within 30 days and everything is still there.
+
+Discord lets a bot that isn't verified join up to 100 servers.
 
 ## Hosting on Fly.io
 
@@ -483,7 +499,8 @@ The official site needs no key. It's the same data NCSOFT's own character page s
 
 ## Something's not working?
 
-- **Commands don't show up:** run `node deploy-commands.js`, check `GUILD_ID` is your server, then press Ctrl+R in Discord.
+- **Commands don't show up:** run `node deploy-commands.js`, then press Ctrl+R in Discord.
+- **Every command shows twice:** you ran `node deploy-commands.js --test`. Run `node deploy-commands.js` without `--test` to clear the extra copies.
 - **The bot stops at start with "GUILD_ID must be set":** add `GUILD_ID` (your main server's ID) to `.env`. The bot needs it once, to move the old settings and verified members to that server.
 - **"The application did not respond":** the bot isn't running. Start it with `npm start`, or check `fly logs` if it's on Fly.io.
 - **"I need View Channel, Read Message History and Manage Messages in this channel":** give the bot's role those permissions, in Server Settings or in that channel's settings.
